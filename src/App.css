@@ -1506,3 +1506,254 @@ a {
 :root[data-compatibility-mode="true"] .notification-card:hover {
   transform: none !important;
 }
+
+/* Compatibility mode - giao diện tối giản cho máy yếu */
+:root[data-compatibility-mode="true"] {
+  --brutal-border: 1px solid #ccc;
+  --brutal-shadow: none;
+  --brutal-shadow-ink: none;
+}
+
+:root[data-compatibility-mode="true"] .app-layout {
+  border: none !important;
+  background-image: none !important;
+  background: var(--page) !important;
+  background-attachment: scroll !important;
+}
+
+:root[data-compatibility-mode="true"] .workspace {
+  background: transparent !important;
+}
+
+:root[data-compatibility-mode="true"] .header {
+  border-bottom: 1px solid #ddd !important;
+  box-shadow: none !important;
+  background: #f8f9fa !important;
+  color: #000 !important;
+}
+
+:root[data-compatibility-mode="true"] .header * {
+  color: #000 !important;
+}
+
+:root[data-compatibility-mode="true"] .topbar-brand {
+  border: 1px solid #ccc !important;
+  background: #e9ecef !important;
+  box-shadow: none !important;
+  color: #000 !important;
+}
+
+:root[data-compatibility-mode="true"] .topbar-brand:hover {
+  transform: none !important;
+  box-shadow: none !important;
+  background: #dee2e6 !important;
+}
+
+:root[data-compatibility-mode="true"] .topbar-nav .icon-btn,
+:root[data-compatibility-mode="true"] .header-right .icon-btn,
+:root[data-compatibility-mode="true"] .header-right .signin-btn {
+  border: 1px solid #ccc !important;
+  background: #f8f9fa !important;
+  box-shadow: none !important;
+  color: #000 !important;
+}
+
+:root[data-compatibility-mode="true"] .topbar-nav .icon-btn:hover,
+:root[data-compatibility-mode="true"] .header-right .icon-btn:hover,
+:root[data-compatibility-mode="true"] .header-right .signin-btn:hover {
+  background: #e9ecef !important;
+  border-color: #bbb !important;
+  box-shadow: none !important;
+  transform: none !important;
+  color: #000 !important;
+}
+
+:root[data-compatibility-mode="true"] .header-center .search-input {
+  border: 1px solid #ccc !important;
+  background: #fff !important;
+  box-shadow: none !important;
+  color: #000 !important;
+}
+
+:root[data-compatibility-mode="true"] .header-center .search-input:focus {
+  border-color: #999 !important;
+  box-shadow: none !important;
+  background: #fff !important;
+}
+
+:root[data-compatibility-mode="true"] .profile-dropdown {
+  border: 1px solid #ccc !important;
+  box-shadow: none !important;
+  background: #fff !important;
+}
+
+:root[data-compatibility-mode="true"] .profile-dropdown button {
+  border: 1px solid #ccc !important;
+  background: #f8f9fa !important;
+  box-shadow: none !important;
+  color: #000 !important;
+}
+
+:root[data-compatibility-mode="true"] .profile-dropdown button:hover {
+  background: #e9ecef !important;
+  border-color: #bbb !important;
+  box-shadow: none !important;
+  transform: none !important;
+  color: #000 !important;
+}
+
+:root[data-compatibility-mode="true"] .appearance-dropdown {
+  border: 1px solid #ccc !important;
+  box-shadow: none !important;
+  background: #fff !important;
+}
+
+:root[data-compatibility-mode="true"] .appearance-option {
+  border: 1px solid #ccc !important;
+  box-shadow: none !important;
+  background: #f8f9fa !important;
+}
+
+:root[data-compatibility-mode="true"] .appearance-option button {
+  border: 1px solid #ccc !important;
+  background: #f8f9fa !important;
+  box-shadow: none !important;
+  color: #000 !important;
+}
+
+:root[data-compatibility-mode="true"] .appearance-option button:hover {
+  background: #e9ecef !important;
+  border-color: #bbb !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+:root[data-compatibility-mode="true"] .header-profile {
+  border: 1px solid #ccc !important;
+  background: #e9ecef !important;
+  box-shadow: none !important;
+  color: #000 !important;
+}
+
+:root[data-compatibility-mode="true"] .main-feed-container {
+  background: transparent !important;
+}
+
+:root[data-compatibility-mode="true"] .scratch-home .timeline-card,
+:root[data-compatibility-mode="true"] .scratch-home .featured-hero,
+:root[data-compatibility-mode="true"] .scratch-home .recent-projects-section,
+:root[data-compatibility-mode="true"] .scratch-home .welcome-card,
+:root[data-compatibility-mode="true"] .scratch-home .home-event-card,
+:root[data-compatibility-mode="true"] .scratch-home .home-announcements-section {
+  border: 1px solid #ddd !important;
+  box-shadow: none !important;
+  background: #fff !important;
+}
+
+:root[data-compatibility-mode="true"] .scratch-home .featured-card {
+  border: 1px solid #ddd !important;
+  box-shadow: none !important;
+  background: #f8f9fa !important;
+  animation: none !important;
+}
+
+:root[data-compatibility-mode="true"] .scratch-home .featured-card:hover {
+  transform: none !important;
+  box-shadow: none !important;
+  background: #e9ecef !important;
+}
+
+:root[data-compatibility-mode="true"] .scratch-home .featured-thumb-wrapper {
+  border-bottom: 1px solid #ddd !important;
+  box-shadow: none !important;
+  background: #f1f1f1 !important;
+}
+
+:root[data-compatibility-mode="true"] .scratch-home .featured-badge {
+  border: 1px solid #000 !important;
+  background: #000 !important;
+  box-shadow: none !important;
+}
+
+:root[data-compatibility-mode="true"] .scratch-home .featured-info {
+  box-shadow: none !important;
+  background: #fff !important;
+}
+
+:root[data-compatibility-mode="true"] .scratch-home .feed-item-button {
+  border: 1px solid #ddd !important;
+  box-shadow: none !important;
+  background: #f8f9fa !important;
+  color: #000 !important;
+}
+
+:root[data-compatibility-mode="true"] .scratch-home .feed-item-button:hover {
+  background: #e9ecef !important;
+  border-color: #bbb !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+:root[data-compatibility-mode="true"] .scratch-home .home-announcement-card {
+  border: 1px solid #ddd !important;
+  box-shadow: none !important;
+  background: #f8f9fa !important;
+}
+
+:root[data-compatibility-mode="true"] .scratch-home .home-announcement-card:hover {
+  background: #e9ecef !important;
+  border-color: #bbb !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+:root[data-compatibility-mode="true"] .scratch-home .avatar {
+  border: 1px solid #ccc !important;
+  background: #e9ecef !important;
+  box-shadow: none !important;
+  color: #000 !important;
+}
+
+:root[data-compatibility-mode="true"] .scratch-home .feed-avatar-frame-wrap {
+  border: 1px solid #ccc !important;
+  box-shadow: none !important;
+}
+
+:root[data-compatibility-mode="true"] .featured-empty,
+:root[data-compatibility-mode="true"] .feed-empty {
+  border: 1px solid #ddd !important;
+  background: #f8f9fa !important;
+  box-shadow: none !important;
+  color: #000 !important;
+}
+
+:root[data-compatibility-mode="true"] .scratch-home .home-event-copy {
+  box-shadow: none !important;
+  background: #f8f9fa !important;
+}
+
+:root[data-compatibility-mode="true"] .scratch-home .timeline-header,
+:root[data-compatibility-mode="true"] .scratch-home .home-announcements-section > .section-title {
+  border-bottom: 1px solid #ddd !important;
+  box-shadow: none !important;
+}
+
+:root[data-compatibility-mode="true"] .site-footer {
+  border-top: 1px solid #ddd !important;
+  box-shadow: none !important;
+  background: #f8f9fa !important;
+  color: #000 !important;
+}
+
+:root[data-compatibility-mode="true"] .site-footer * {
+  color: #000 !important;
+}
+
+:root[data-compatibility-mode="true"] .raw-flesh-active,
+:root[data-compatibility-mode="true"] .raw-egg-page,
+:root[data-compatibility-mode="true"] .raw-flesh-ambience {
+  animation: none !important;
+  filter: none !important;
+  background: #f8f9fa !important;
+  color: #000 !important;
+}

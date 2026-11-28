@@ -827,7 +827,7 @@ export default function User({
                 />
                 <span>
                   <strong>Compatibility mode</strong>
-                  <small>Turn off animations, shadows, filters, and hover motion.</small>
+                  <small>Disable animations, shadows, filters, and hover effects for low-end devices.</small>
                 </span>
               </label>
             </fieldset>
