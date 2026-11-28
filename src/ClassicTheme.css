@@ -2013,3 +2013,53 @@ input[type="file"]::file-selector-button {
   color: #ffffff !important;
   box-shadow: 0 2px 8px rgb(0 0 0 / 40%), inset 0 1px rgb(255 255 255 / 8%) !important;
 }
+
+/* Compatibility mode - remove heavy background for classic/aero */
+:root[data-compatibility-mode="true"][data-site-style="classic"] .app-layout {
+  background-image: none !important;
+  background-color: #f0f0f0 !important;
+  background-attachment: scroll !important;
+}
+
+:root[data-compatibility-mode="true"][data-site-style="classic"][data-theme="dark"] .app-layout {
+  background-image: none !important;
+  background-color: #e0e0e0 !important;
+  background-attachment: scroll !important;
+}
+
+:root[data-compatibility-mode="true"] .header {
+  background: #f0f0f0 !important;
+  box-shadow: none !important;
+  border: 1px solid #ccc !important;
+}
+
+:root[data-compatibility-mode="true"] .header * {
+  color: #000 !important;
+}
+
+:root[data-compatibility-mode="true"] .workspace {
+  background: transparent !important;
+}
+
+:root[data-compatibility-mode="true"] * {
+  animation: none !important;
+  transition: none !important;
+  box-shadow: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  scroll-behavior: auto !important;
+}
+
+:root[data-compatibility-mode="true"] button:hover,
+:root[data-compatibility-mode="true"] button:active,
+:root[data-compatibility-mode="true"] a:hover,
+:root[data-compatibility-mode="true"] a:active,
+:root[data-compatibility-mode="true"] [role="button"]:hover,
+:root[data-compatibility-mode="true"] [role="button"]:active,
+:root[data-compatibility-mode="true"] .project-card:hover,
+:root[data-compatibility-mode="true"] .explore-project-card:hover,
+:root[data-compatibility-mode="true"] .featured-card:hover,
+:root[data-compatibility-mode="true"] .profile-project-card:hover,
+:root[data-compatibility-mode="true"] .notification-card:hover {
+  transform: none !important;
+}
