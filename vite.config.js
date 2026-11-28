@@ -4,8 +4,7 @@ import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
-  // GitHub Pages serves from the repository subpath; Vercel and local builds use the domain root.
-  base: process.env.GITHUB_ACTIONS === 'true' ? '/Aftercode-share/' : '/',
+  base: '/Aftercode-share/',
   plugins: [
     react(),
     babel({ presets: [reactCompilerPreset()] })

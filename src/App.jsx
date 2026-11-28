@@ -1292,6 +1292,11 @@ export default function App() {
     };
   }, [user?.id]);
 
+  const activeAccentColor = siteStyle === "brutalist" ? customization.accentColor : "#2679b9";
+  const isUsername666Route = (page === "user" || page === "profile")
+    && profileRouteUsername.toLocaleLowerCase() === "username666";
+  const isEggRoute = profileRouteUsername.toLocaleLowerCase() === "username666" && rawFleshEggStage !== null;
+
   if (isRestoringSession || isInitialDataLoading) return <LoadingScreen siteStyle={siteStyle} eggTheme={isEggRoute} />;
 
   if (accountBanNotice) {
@@ -1304,15 +1309,11 @@ export default function App() {
     );
   }
 
-  const activeAccentColor = siteStyle === "brutalist" ? customization.accentColor : "#2679b9";
-  const isUsername666Route = (page === "user" || page === "profile")
-    && profileRouteUsername.toLocaleLowerCase() === "username666";
-  const isEggRoute = profileRouteUsername.toLocaleLowerCase() === "username666" && rawFleshEggStage !== null;
+  const showEggErrLogo = isUsername666Route && rawFleshEggStage !== "not-found";
   const isFleshNotFound = isUsername666Route && (rawFleshEggStage === "haunted" || rawFleshEggStage === "glitch");
   const isGlitchNotFound = isUsername666Route && rawFleshEggStage === "glitch";
   const showSiteNotFound = page === "not-found"
     || (isUsername666Route && (rawFleshEggStage === "not-found" || isFleshNotFound));
-  const showEggErrLogo = isUsername666Route && rawFleshEggStage !== "not-found";
 
   return (
       <div
