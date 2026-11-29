@@ -134,6 +134,7 @@ body {
   min-height: 420px;
   flex-direction: column;
   overflow: hidden;
+  animation: tilt-settle-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .chat-center > .chat-heading {
@@ -182,6 +183,14 @@ body {
   height: 7px;
   border-radius: 50%;
   background: #238a43;
+  box-shadow: 0 0 0 0 rgba(35, 138, 67, 0.7);
+  animation: live-radar 1.8s infinite;
+}
+
+@keyframes live-radar {
+  0% { box-shadow: 0 0 0 0 rgba(35, 138, 67, 0.7); }
+  70% { box-shadow: 0 0 0 6px rgba(35, 138, 67, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(35, 138, 67, 0); }
 }
 
 .chat-messages {
@@ -222,7 +231,7 @@ body {
 }
 
 .chat-message.chat-message-highlight {
-  animation: chat-reply-highlight 1400ms steps(7, end);
+  animation: chat-reply-highlight 1400ms ease-in-out;
   border-color: var(--brutal-yellow) !important;
   box-shadow: 0 0 0 3px var(--brutal-yellow),
     5px 5px 0 var(--brutal-ink) !important;
@@ -450,7 +459,7 @@ body {
   max-width: min(900px, calc(100vw - 48px));
   max-height: calc(100vh - 100px);
   object-fit: contain;
-  transition: transform 100ms steps(3, end);
+  transition: transform 180ms ease-out;
 }
 
 .auth-backdrop {
@@ -466,6 +475,7 @@ body {
   border-radius: 0 !important;
   background: var(--brutal-panel) !important;
   box-shadow: 7px 7px 0 var(--brutal-ink) !important;
+  animation: tilt-settle-in 380ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 .auth-close {
@@ -963,7 +973,7 @@ body {
   border-bottom: 2px solid var(--brutal-ink) !important;
   background: var(--brutal-yellow) !important;
   color: var(--brutal-ink) !important;
-  box-shadow: none !important;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35) !important;
 }
 
 .header .topbar-brand,
@@ -990,16 +1000,22 @@ body {
 }
 
 .header .icon-btn:hover,
-.header .icon-btn:active,
 .header .icon-btn.is-active,
 .header .signin-btn:hover,
+.header .sidebar-toggle:hover {
+  background: var(--brutal-yellow) !important;
+  color: var(--brutal-ink) !important;
+  box-shadow: 4px 4px 0 var(--brutal-ink) !important;
+  transform: translate(-1px, -2px) rotate(-1deg) !important;
+}
+
+.header .icon-btn:active,
 .header .signin-btn:active,
-.header .sidebar-toggle:hover,
 .header .sidebar-toggle:active {
   background: var(--brutal-yellow) !important;
   color: var(--brutal-ink) !important;
   box-shadow: 0 0 0 var(--brutal-ink) !important;
-  transform: translate(3px, 3px);
+  transform: translate(3px, 3px) rotate(0deg) !important;
 }
 
 .header-center .search-input,
@@ -1012,6 +1028,7 @@ select {
   background: var(--brutal-panel-2) !important;
   box-shadow: 2px 2px 0 var(--brutal-ink) !important;
   color: var(--brutal-white) !important;
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
 }
 
 .header-center .search-input:focus,
@@ -1021,6 +1038,8 @@ select:focus {
   border-color: var(--brutal-yellow) !important;
   outline: 2px solid var(--brutal-yellow);
   outline-offset: 1px;
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--brutal-yellow) !important;
 }
 
 .header-center .search-input:focus {
@@ -1066,25 +1085,13 @@ select:focus {
 .upload-panel,
 .upload-file-picker,
 .project-edit-dialog {
-  border: 2px solid var(--brutal-ink) !important;
+  border: 2px solid var(--brutal-yellow) !important;
   border-radius: 0 !important;
   background: var(--brutal-panel) !important;
   box-shadow: 4px 4px 0 var(--brutal-ink) !important;
   color: var(--brutal-white) !important;
 }
 
-.scratch-home .timeline-card,
-.scratch-home .home-announcements-section,
-.scratch-home .featured-hero,
-.scratch-home .recent-projects-section,
-.scratch-home .featured-card,
-.scratch-home .feed-item-button,
-.scratch-home .home-announcement-card,
-.scratch-home .feed-item,
-.chat-center,
-.chat-heading,
-.chat-composer,
-.chat-message,
 .profile-hero,
 .profile-bio,
 .profile-projects,
@@ -1093,20 +1100,10 @@ select:focus {
 .project-comments,
 .explore-heading,
 .explore-controls,
-.explore-project-card,
 .notifications-page,
 .notifications-page-header,
-.notification-card,
-.admin-panel,
-.admin-tool-card,
-.people-modal,
-.people-modal-item,
-.auth-modal,
-.customize-panel,
-.upload-panel,
-.upload-file-picker,
-.project-edit-dialog {
-  border-color: var(--brutal-yellow) !important;
+.admin-panel {
+  animation: tilt-settle-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .scratch-home .timeline-card,
@@ -1164,25 +1161,23 @@ select:focus {
 .profile-project-card,
 .admin-tool-card,
 .people-modal-item {
-  border: 1px solid var(--brutal-ink) !important;
+  border: 1px solid var(--brutal-yellow) !important;
   border-radius: 0 !important;
   background: var(--brutal-panel-2) !important;
   box-shadow: 3px 3px 0 var(--brutal-ink) !important;
-  transition: transform 70ms steps(1, end), box-shadow 70ms steps(1, end),
-    background-color 70ms linear, color 70ms linear !important;
+  transition: transform 180ms cubic-bezier(0.2, 0.9, 0.3, 1.15),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease !important;
+  animation: tilt-settle-card 440ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.scratch-home .feed-item-button,
-.scratch-home .home-announcement-card,
-.scratch-home .featured-card,
-.project-card,
-.explore-project-card,
-.notification-card,
-.chat-message,
-.profile-project-card,
-.admin-tool-card,
-.people-modal-item {
-  border-color: var(--brutal-yellow) !important;
+.project-card:nth-child(even),
+.explore-project-card:nth-child(even),
+.notification-card:nth-child(even),
+.profile-project-card:nth-child(even) {
+  animation-name: tilt-settle-card-alt;
 }
 
 .scratch-home .timeline-card .feed-item,
@@ -1191,11 +1186,8 @@ select:focus {
 }
 
 .scratch-home .feed-item-button:hover,
-.scratch-home .feed-item-button:active,
 .scratch-home .home-announcement-card:hover,
-.scratch-home .home-announcement-card:active,
 .scratch-home .featured-card:hover,
-.scratch-home .featured-card:active,
 .project-card:hover,
 .explore-project-card:hover,
 .notification-card:hover,
@@ -1205,8 +1197,24 @@ select:focus {
 .people-modal-item:hover {
   background: var(--brutal-yellow) !important;
   color: var(--brutal-ink) !important;
+  box-shadow: 5px 5px 0 var(--brutal-ink) !important;
+  transform: translate(-2px, -2px) rotate(-0.8deg) !important;
+}
+
+.scratch-home .feed-item-button:active,
+.scratch-home .home-announcement-card:active,
+.scratch-home .featured-card:active,
+.project-card:active,
+.explore-project-card:active,
+.notification-card:active,
+.chat-message:active,
+.profile-project-card:active,
+.admin-tool-card:active,
+.people-modal-item:active {
+  background: var(--brutal-yellow) !important;
+  color: var(--brutal-ink) !important;
   box-shadow: 0 0 0 var(--brutal-ink) !important;
-  transform: translate(3px, 3px);
+  transform: translate(3px, 3px) rotate(0deg) !important;
 }
 
 button,
@@ -1227,11 +1235,15 @@ button,
   box-shadow: 3px 3px 0 var(--brutal-ink) !important;
   text-transform: uppercase;
   font-weight: 900;
-  transition: transform 70ms steps(1, end), box-shadow 70ms steps(1, end),
-    background-color 70ms linear, color 70ms linear;
+  transition: transform 160ms cubic-bezier(0.2, 0.9, 0.3, 1.15),
+    box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 150ms ease,
+    background-color 150ms ease,
+    color 150ms ease !important;
+  animation: scale-in 380ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
-button:hover,
+button:hover:not(:disabled),
 .signin-btn:hover,
 .nav-btn:hover,
 .project-action:hover,
@@ -1244,10 +1256,25 @@ button:hover,
 .profile-project-tabs button:hover,
 .explore-controls select:hover,
 .admin-panel button:hover {
-  background: var(--brutal-yellow) !important;
-  color: var(--brutal-ink) !important;
+  transform: translate(-1px, -2px) rotate(-1deg) !important;
+  box-shadow: 5px 5px 0 var(--brutal-ink) !important;
+}
+
+button:active:not(:disabled),
+.signin-btn:active,
+.nav-btn:active,
+.project-action:active,
+.project-share-button:active,
+.chat-composer button:active,
+.chat-signin-prompt button:active,
+.upload-submit:active,
+.notifications-read-all:active,
+.notifications-filters button:active,
+.profile-project-tabs button:active,
+.explore-controls select:active,
+.admin-panel button:active {
+  transform: translate(3px, 3px) rotate(0deg) !important;
   box-shadow: 0 0 0 var(--brutal-ink) !important;
-  transform: translate(3px, 3px);
 }
 
 .featured-thumb-wrapper,
@@ -1280,7 +1307,7 @@ button:hover,
   border-radius: 0 !important;
   background: var(--brutal-panel) !important;
   box-shadow: 6px 6px 0 var(--brutal-ink) !important;
-  animation: brutal-pop 180ms steps(4, end) both;
+  animation: tilt-settle-in 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 .project-rail-header,
@@ -1426,14 +1453,9 @@ button:hover,
 
 :root[data-site-style="brutalist"] .featured-badge {
   position: absolute !important;
-  z-index: 1 !important;
+  z-index: 3 !important;
   top: 6px !important;
   left: 6px !important;
-}
-
-@keyframes brutal-pop {
-  0% { opacity: 0; transform: translate(-5px, 5px); }
-  100% { opacity: 1; transform: translate(0, 0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1449,13 +1471,20 @@ button:hover,
   border: 2px solid var(--brutal-ink);
   background: var(--brutal-panel);
   box-shadow: 4px 4px 0 var(--brutal-yellow);
-  transition: transform 100ms steps(2, end), box-shadow 100ms steps(2, end), border-color 100ms linear;
+  transition: transform 180ms cubic-bezier(0.2, 0.9, 0.3, 1.15), box-shadow 180ms ease,
+    border-color 180ms ease;
+  animation: tilt-settle-card 400ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 :root[data-site-style="brutalist"] .chat-project-preview-card:hover {
   border-color: var(--brutal-ink);
-  box-shadow: 2px 2px 0 var(--brutal-yellow);
-  transform: translate(2px, 2px);
+  box-shadow: 6px 6px 0 var(--brutal-yellow);
+  transform: translate(-2px, -3px) rotate(-0.8deg);
+}
+
+:root[data-site-style="brutalist"] .chat-project-preview-card:active {
+  transform: translate(2px, 2px) rotate(0deg);
+  box-shadow: 1px 1px 0 var(--brutal-yellow);
 }
 
 :root[data-site-style="brutalist"] .chat-project-preview-card .chat-project-thumb {
@@ -1505,12 +1534,18 @@ button:hover,
   font-weight: 900;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  transition: transform 80ms steps(2, end), box-shadow 80ms steps(2, end);
+  transition: transform 160ms cubic-bezier(0.2, 0.9, 0.3, 1.15), box-shadow 160ms ease,
+    border-color 160ms ease, background-color 160ms ease;
 }
 
 :root[data-site-style="brutalist"] .chat-project-preview-card .chat-project-play:hover {
-  box-shadow: 1px 1px 0 var(--brutal-ink) !important;
-  transform: translate(2px, 2px) !important;
+  box-shadow: 4px 4px 0 var(--brutal-ink) !important;
+  transform: translate(-1px, -2px) rotate(-1deg) !important;
+}
+
+:root[data-site-style="brutalist"] .chat-project-preview-card .chat-project-play:active {
+  box-shadow: 0 0 0 var(--brutal-ink) !important;
+  transform: translate(3px, 3px) rotate(0deg) !important;
 }
 
 :root[data-site-style="brutalist"] .profile-page .profile-avatar[data-avatar-frame="gold"] {
@@ -1616,4 +1651,22 @@ button:hover,
 :root[data-site-style="brutalist"][data-theme="light"] .profile-project-tabs button:hover {
   background: var(--brutal-yellow) !important;
   color: var(--brutal-ink) !important;
+}
+
+/* Compatibility mode - brutalist header & nav keep dark theme colors (not white/yellow) */
+:root[data-compatibility-mode="true"][data-site-style="brutalist"] .header,
+:root[data-compatibility-mode="true"][data-site-style="brutalist"] .topbar-nav,
+:root[data-compatibility-mode="true"][data-site-style="brutalist"] .topbar-brand,
+:root[data-compatibility-mode="true"][data-site-style="brutalist"] .header .icon-btn,
+:root[data-compatibility-mode="true"][data-site-style="brutalist"] .header .signin-btn,
+:root[data-compatibility-mode="true"][data-site-style="brutalist"] .header-right .icon-btn,
+:root[data-compatibility-mode="true"][data-site-style="brutalist"] .header-profile {
+  background: var(--brutal-panel) !important;
+  color: var(--brutal-white) !important;
+}
+
+:root[data-compatibility-mode="true"][data-site-style="brutalist"] .header *,
+:root[data-compatibility-mode="true"][data-site-style="brutalist"] .topbar-nav *,
+:root[data-compatibility-mode="true"][data-site-style="brutalist"] .header-right * {
+  color: var(--brutal-white) !important;
 }

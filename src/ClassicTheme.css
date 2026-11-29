@@ -2014,16 +2014,14 @@ input[type="file"]::file-selector-button {
   box-shadow: 0 2px 8px rgb(0 0 0 / 40%), inset 0 1px rgb(255 255 255 / 8%) !important;
 }
 
-/* Compatibility mode - remove heavy background for classic/aero */
+/* Compatibility mode - keep win7 background for classic/aero */
 :root[data-compatibility-mode="true"][data-site-style="classic"] .app-layout {
-  background-image: none !important;
-  background-color: #f0f0f0 !important;
+  background-color: transparent !important;
   background-attachment: scroll !important;
 }
 
 :root[data-compatibility-mode="true"][data-site-style="classic"][data-theme="dark"] .app-layout {
-  background-image: none !important;
-  background-color: #e0e0e0 !important;
+  background-color: transparent !important;
   background-attachment: scroll !important;
 }
 
@@ -2062,4 +2060,12 @@ input[type="file"]::file-selector-button {
 :root[data-compatibility-mode="true"] .profile-project-card:hover,
 :root[data-compatibility-mode="true"] .notification-card:hover {
   transform: none !important;
+}
+
+/* Compatibility mode - disable all animation/effect for classic/aero */
+:root[data-compatibility-mode="true"][data-site-style="classic"] *,
+:root[data-compatibility-mode="true"][data-site-style="classic"] *::before,
+:root[data-compatibility-mode="true"][data-site-style="classic"] *::after {
+  animation: none !important;
+  transition: none !important;
 }
