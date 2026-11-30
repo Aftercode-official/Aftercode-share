@@ -75,7 +75,17 @@ export default async function handler(req, res) {
     }
 
     if (req.method === "GET") {
-      sendJson(res, 200, { interaction: await loadInteractions(client, projectId, user?.id) });
+      const includeDonations = req.query.includeDonations === "true";
+      let donations = null;
+      if (includeDonations) {
+        const { data: donationsData, error: donationsError } = await client.rpc("get_project_donations", {
+          p_project_id: projectId,
+          p_limit: 50
+        });
+        if (donationsError) throw donationsError;
+        donations = donationsData ?? [];
+      }
+      sendJson(res, 200, { interaction: await loadInteractions(client, projectId, user?.id), donations });
       return;
     }
 
@@ -116,7 +126,8 @@ export default async function handler(req, res) {
       const { data, error } = await client.rpc("transfer_kat_coin", {
         p_from_user_id: user.id,
         p_to_user_id: project.user_id,
-        p_amount: amount
+        p_amount: amount,
+        p_project_id: projectId
       });
 
       if (error) {

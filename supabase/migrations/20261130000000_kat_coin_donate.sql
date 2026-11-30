@@ -3,7 +3,8 @@
 create or replace function public.transfer_kat_coin(
   p_from_user_id uuid,
   p_to_user_id uuid,
-  p_amount integer
+  p_amount integer,
+  p_project_id uuid default null
 )
 returns jsonb
 language plpgsql
@@ -74,6 +75,12 @@ begin
     (p_from_user_id, -p_amount, v_from_balance, 'donate:' || p_to_user_id),
     (p_to_user_id, p_amount, v_to_balance, 'donate_received:' || p_from_user_id);
 
+  -- Record donation for project tracking
+  if p_project_id is not null then
+    insert into public.project_kat_coin_donations (project_id, from_user_id, to_user_id, amount)
+    values (p_project_id, p_from_user_id, p_to_user_id, p_amount);
+  end if;
+
   return jsonb_build_object(
     'success', true,
     'senderBalance', v_from_balance,
@@ -83,5 +90,5 @@ begin
 end;
 $$;
 
-revoke all on function public.transfer_kat_coin(uuid, uuid, integer) from public, anon, authenticated;
-grant execute on function public.transfer_kat_coin(uuid, uuid, integer) to service_role;
+revoke all on function public.transfer_kat_coin(uuid, uuid, integer, uuid) from public, anon, authenticated;
+grant execute on function public.transfer_kat_coin(uuid, uuid, integer, uuid) to service_role;

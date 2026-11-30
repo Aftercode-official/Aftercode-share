@@ -61,6 +61,31 @@ export default function ProjectPages({
   const [donateAmount, setDonateAmount] = useState("");
   const [donateError, setDonateError] = useState("");
   const [isDonating, setIsDonating] = useState(false);
+  const [donations, setDonations] = useState([]);
+  const [isLoadingDonations, setIsLoadingDonations] = useState(false);
+
+  // Load donations when selectedProject changes
+  useEffect(() => {
+    if (!selectedProject?.databaseId) {
+      setDonations([]);
+      return;
+    }
+    let isActive = true;
+    setIsLoadingDonations(true);
+    apiRequest(`/api/project-interactions?projectId=${selectedProject.databaseId}&includeDonations=true`, {
+      cache: "no-store"
+    })
+      .then((result) => {
+        if (isActive) {
+          setDonations(result?.donations ?? []);
+          setIsLoadingDonations(false);
+        }
+      })
+      .catch(() => {
+        if (isActive) setIsLoadingDonations(false);
+      });
+    return () => { isActive = false; };
+  }, [selectedProject?.databaseId]);
 
   useEffect(() => {
     if (!replacementThumbnail) {
@@ -194,6 +219,11 @@ export default function ProjectPages({
         });
         setIsDonateOpen(false);
         setDonateAmount("");
+        // Refresh donations
+        const fresh = await apiRequest(`/api/project-interactions?projectId=${selectedProject.databaseId}&includeDonations=true`, {
+          cache: "no-store"
+        });
+        setDonations(fresh?.donations ?? []);
         alert(`Đã tặng thành công ${amount.toLocaleString()} Kat Coin cho tác giả!`);
       } catch (error) {
         if (error.code === "INSUFFICIENT_BALANCE") {
@@ -442,6 +472,42 @@ export default function ProjectPages({
               </button>
               {shareStatus && <span className="project-share-status" role="status">{shareStatus}</span>}
             </section>
+
+            {donations.length > 0 && (
+              <section className="project-detail-card project-donations">
+                <h2>🪙 Kat Coin Donations <span>({donations.length})</span></h2>
+                {isLoadingDonations && <p className="project-donations-loading">Đang tải...</p>}
+                <ul className="project-donations-list">
+                  {donations.map((donation) => (
+                    <li key={donation.id} className="project-donation-item">
+                      <button
+                        type="button"
+                        className="project-donation-avatar-btn"
+                        onClick={() => onOpenUserProfile?.(donation.fromUserId)}
+                        aria-label={`View ${donation.fromUserName}'s profile`}
+                      >
+                        {donation.fromUserAvatar
+                          ? <img className="project-donation-avatar" src={donation.fromUserAvatar} alt="" loading="lazy" decoding="async" />
+                          : <div className="avatar">{donation.fromUserName?.slice(0, 1) || "?"}</div>}
+                      </button>
+                      <div className="project-donation-info">
+                        <button
+                          type="button"
+                          className="project-author-link"
+                          onClick={() => onOpenUserProfile?.(donation.fromUserId)}
+                        >
+                          <strong>{donation.fromUserName}</strong>
+                        </button>
+                        <span className="project-donation-amount">🪙 +{donation.amount.toLocaleString()} KC</span>
+                        <time className="project-donation-time" dateTime={donation.createdAt}>
+                          {new Date(donation.createdAt).toLocaleString()}
+                        </time>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             <section className="project-detail-card project-comments">
               <h2>Comments <span>{currentInteraction.comments.length}</span></h2>
