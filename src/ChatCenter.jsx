@@ -109,12 +109,15 @@ export default function ChatCenter({ user, avatarFrame = "none", decorations = [
   const [replyingTo, setReplyingTo] = useState(null);
   const [error, setError] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const [onlineUsers, setOnlineUsers] = useState(new Set());
   const chatMessagesRef = useRef(null);
   const hasInitiallyScrolledRef = useRef(false);
   const lastAutoScrolledMessageIdRef = useRef(null);
   const pendingScrollRestoreRef = useRef(null);
   const hasLoadedInitialPageRef = useRef(false);
   const fileInputRef = useRef(null);
+  const presenceChannelRef = useRef(null);
+  const heartbeatIntervalRef = useRef(null);
   const isAuthenticated = Boolean(user);
   const projectIdsKey = [...new Set(messages.flatMap((message) => getProjectIdsFromText(message.text)))].slice(-12).join(",");
   const lastMessageId = messages.at(-1)?.id;
@@ -245,6 +248,90 @@ export default function ChatCenter({ user, avatarFrame = "none", decorations = [
       supabase.removeChannel(channel);
     };
   }, []);
+
+  // Presence tracking for online/offline status
+  useEffect(() => {
+    if (!supabase || !user) return undefined;
+
+    let active = true;
+
+    const presenceChannel = supabase
+      .channel("aftercode-chat-presence", {
+        config: {
+          presence: {
+            key: user.id
+          }
+        }
+      })
+      .on("presence", { event: "sync" }, () => {
+        if (!active) return;
+        const state = presenceChannel.presenceState();
+        const online = new Set();
+        Object.values(state).forEach((presences) => {
+          presences.forEach((presence) => {
+            if (presence?.user_id && presence.user_id !== user.id) {
+              online.add(presence.user_id);
+            }
+          });
+        });
+        setOnlineUsers(online);
+      })
+      .on("presence", { event: "join" }, ({ newPresences }) => {
+        if (!active) return;
+        newPresences.forEach((presence) => {
+          if (presence?.user_id && presence.user_id !== user.id) {
+            setOnlineUsers((current) => new Set([...current, presence.user_id]));
+          }
+        });
+      })
+      .on("presence", { event: "leave" }, ({ leftPresences }) => {
+        if (!active) return;
+        leftPresences.forEach((presence) => {
+          if (presence?.user_id) {
+            setOnlineUsers((current) => {
+              const next = new Set(current);
+              next.delete(presence.user_id);
+              return next;
+            });
+          }
+        });
+      })
+      .subscribe(async (status) => {
+        if (status === "SUBSCRIBED" && active) {
+          await presenceChannel.track({
+            user_id: user.id,
+            online_at: new Date().toISOString()
+          });
+          // Start heartbeat to update presence every 30 seconds
+          heartbeatIntervalRef.current = window.setInterval(async () => {
+            if (!active) return;
+            try {
+              await presenceChannel.track({
+                user_id: user.id,
+                online_at: new Date().toISOString()
+              });
+            } catch {
+              // Ignore heartbeat errors
+            }
+          }, 30000);
+        }
+      });
+
+    presenceChannelRef.current = presenceChannel;
+
+    return () => {
+      active = false;
+      if (heartbeatIntervalRef.current) {
+        window.clearInterval(heartbeatIntervalRef.current);
+        heartbeatIntervalRef.current = null;
+      }
+      if (presenceChannelRef.current) {
+        presenceChannelRef.current.untrack().catch(() => {});
+        supabase.removeChannel(presenceChannelRef.current);
+        presenceChannelRef.current = null;
+      }
+    };
+  }, [supabase, user?.id]);
 
   useEffect(() => {
     const ids = projectIdsKey ? projectIdsKey.split(",") : [];
@@ -512,6 +599,9 @@ export default function ChatCenter({ user, avatarFrame = "none", decorations = [
                 >
                   {message.author}
                 </button>
+                {message.user_id && message.user_id !== user?.id && (
+                  <span className={`chat-online-indicator${onlineUsers.has(message.user_id) ? " is-online" : ""}`} aria-label={onlineUsers.has(message.user_id) ? "Online" : "Offline"} />
+                )}
                 <time dateTime={message.created_at}>{formatTime(message.created_at)}</time>
               </div>
               {message.reply_to_message_id && (

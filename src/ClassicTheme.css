@@ -349,6 +349,22 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 }
 .chat-user-link:hover:not(:disabled) { color: var(--accent-orange); text-decoration: underline; }
 .chat-user-link:disabled { cursor: default; }
+
+.chat-online-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--text-muted);
+  border: 2px solid var(--bg-card);
+  flex-shrink: 0;
+  margin-left: 0.25rem;
+}
+
+.chat-online-indicator.is-online {
+  background-color: #22c55e;
+  box-shadow: 0 0 0 2px var(--bg-card), 0 0 6px #22c55e;
+}
+
 .project-comment-avatar-btn:disabled,
 .project-author-link:disabled { cursor: default; opacity: 1; }
 

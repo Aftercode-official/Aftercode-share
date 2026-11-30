@@ -376,6 +376,21 @@ body {
   font-size: 0.62rem;
 }
 
+.chat-online-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--brutal-muted);
+  border: 2px solid var(--brutal-panel);
+  flex-shrink: 0;
+  margin-left: 0.25rem;
+}
+
+.chat-online-indicator.is-online {
+  background-color: #22c55e;
+  box-shadow: 0 0 0 2px var(--brutal-panel), 0 0 6px #22c55e;
+}
+
 .chat-message-body > p {
   color: var(--brutal-white);
   font-size: 0.8rem;
