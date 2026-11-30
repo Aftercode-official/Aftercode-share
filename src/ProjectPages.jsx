@@ -57,6 +57,10 @@ export default function ProjectPages({
   const [thumbnailPreview, setThumbnailPreview] = useState("");
   const [shareStatus, setShareStatus] = useState("");
   const [editDraft, setEditDraft] = useState({ title: "", description: "", category: "", tags: "", isPublic: true });
+  const [isDonateOpen, setIsDonateOpen] = useState(false);
+  const [donateAmount, setDonateAmount] = useState("");
+  const [donateError, setDonateError] = useState("");
+  const [isDonating, setIsDonating] = useState(false);
 
   useEffect(() => {
     if (!replacementThumbnail) {
@@ -148,6 +152,63 @@ export default function ProjectPages({
         await onInteractionChange("favorite", { enabled: !currentInteraction.favorited });
       } finally {
         setIsInteractionPending(false);
+      }
+    };
+
+    const openDonate = () => {
+      if (!user) {
+        onSignIn?.();
+        return;
+      }
+      if (user.id === selectedProject.userId) {
+        setDonateError("Không thể tặng Kat Coin cho chính mình.");
+        return;
+      }
+      setDonateAmount("");
+      setDonateError("");
+      setIsDonateOpen(true);
+    };
+
+    const handleDonate = async (event) => {
+      event.preventDefault();
+      if (isDonating) return;
+      const amount = parseInt(donateAmount, 10);
+      if (!Number.isFinite(amount) || amount <= 0) {
+        setDonateError("Số Kat Coin phải là số nguyên dương.");
+        return;
+      }
+      if (amount > 10000) {
+        setDonateError("Số Kat Coin quá lớn (tối đa 10,000 KC).");
+        return;
+      }
+      setIsDonating(true);
+      setDonateError("");
+      try {
+        await apiRequest(`/api/project-interactions?projectId=${selectedProject.databaseId}`, {
+          method: "POST",
+          authenticated: true,
+          body: {
+            action: "donate",
+            amount
+          }
+        });
+        setIsDonateOpen(false);
+        setDonateAmount("");
+        alert(`Đã tặng thành công ${amount.toLocaleString()} Kat Coin cho tác giả!`);
+      } catch (error) {
+        if (error.code === "INSUFFICIENT_BALANCE") {
+          setDonateError("Bạn không đủ Kat Coin để thực hiện tặng.");
+        } else if (error.code === "RECIPIENT_NOT_FOUND") {
+          setDonateError("Không tìm thấy người nhận.");
+        } else if (error.code === "SELF_TRANSFER_NOT_ALLOWED") {
+          setDonateError("Không thể tặng cho chính mình.");
+        } else if (error.code === "INVALID_AMOUNT") {
+          setDonateError("Số Kat Coin không hợp lệ.");
+        } else {
+          setDonateError(error.message || "Có lỗi xảy ra khi tặng Kat Coin.");
+        }
+      } finally {
+        setIsDonating(false);
       }
     };
 
@@ -359,6 +420,17 @@ export default function ProjectPages({
                   >
                     ⭐ {currentInteraction.favorited ? "Saved" : "Favorite"} <span>{currentInteraction.favorites ?? 0}</span>
                   </button>
+                  {user && user.id !== selectedProject.userId && (
+                    <button
+                      className="project-action project-donate-btn"
+                      type="button"
+                      disabled={isInteractionPending || isDonateOpen}
+                      onClick={openDonate}
+                      aria-label="Donate Kat Coin to project creator"
+                    >
+                      🪙 Donate
+                    </button>
+                  )}
                 </div>
               </div>
               <p className="project-description">{selectedProject.description}</p>
@@ -556,6 +628,53 @@ export default function ProjectPages({
               <div className="project-edit-actions">
                 <button className="project-action" type="button" disabled={isSavingEdit} onClick={() => setIsEditOpen(false)}>Cancel</button>
                 <button className="signin-btn" type="submit" disabled={isSavingEdit}>{isSavingEdit ? "Saving…" : "Save changes"}</button>
+              </div>
+            </form>
+          </div>
+        )}
+        {isDonateOpen && (
+          <div
+            className="project-edit-backdrop"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget && !isDonating) setIsDonateOpen(false);
+            }}
+          >
+            <form className="project-edit-dialog" onSubmit={handleDonate} aria-labelledby="donate-title" style={{ maxWidth: "400px" }}>
+              <div className="project-edit-heading">
+                <div>
+                  <span className="welcome-eyebrow">TẶNG KAT COIN</span>
+                  <h2 id="donate-title">Tặng Kat Coin cho {selectedProject.author}</h2>
+                </div>
+                <button className="project-edit-close" type="button" aria-label="Close" disabled={isDonating} onClick={() => setIsDonateOpen(false)}>×</button>
+              </div>
+              <p style={{ marginBottom: "16px", color: "var(--color-text-muted)" }}>
+                Bạn đang tặng Kat Coin cho tác giả của dự án <strong>"{selectedProject.title}"</strong>.
+              </p>
+              <label>
+                Số Kat Coin
+                <input
+                  type="number"
+                  min="1"
+                  max="10000"
+                  step="1"
+                  value={donateAmount}
+                  onChange={(event) => {
+                    const val = event.target.value;
+                    if (/^\d*$/.test(val)) setDonateAmount(val);
+                  }}
+                  placeholder="Ví dụ: 100"
+                  required
+                  autoFocus
+                  disabled={isDonating}
+                />
+                <span className="project-edit-hint">Tối thiểu 1 KC, tối đa 10,000 KC</span>
+              </label>
+              {donateError && <p className="project-edit-error" role="alert">{donateError}</p>}
+              <div className="project-edit-actions">
+                <button className="project-action" type="button" disabled={isDonating} onClick={() => setIsDonateOpen(false)}>Hủy</button>
+                <button className="signin-btn" type="submit" disabled={isDonating || !donateAmount}>
+                  {isDonating ? "Đang tặng…" : `Tặng ${donateAmount ? donateAmount + " KC" : "Kat Coin"}`}
+                </button>
               </div>
             </form>
           </div>

@@ -90,11 +90,56 @@ export default async function handler(req, res) {
       return;
     }
 
-    const actionLimit = body.action === "comment" ? 10 : 30;
+    const actionLimit = body.action === "comment" ? 10 : body.action === "donate" ? 5 : 30;
     const rateLimit = await checkRateLimit(client, `project-interaction:${body.action}:${user.id}`, actionLimit, 60_000);
     if (!rateLimit.ok) {
       res.setHeader("Retry-After", String(Math.max(1, rateLimit.retryAfter)));
       sendJson(res, 429, { error: "You are interacting with projects too quickly. Try again shortly." });
+      return;
+    }
+
+    if (body.action === "donate") {
+      const amount = Number.isInteger(body.amount) ? body.amount : NaN;
+      if (!Number.isFinite(amount) || amount <= 0) {
+        sendJson(res, 400, { error: "Số Kat Coin phải là số nguyên dương." });
+        return;
+      }
+      if (amount > 10000) {
+        sendJson(res, 400, { error: "Số Kat Coin quá lớn (tối đa 10,000 KC)." });
+        return;
+      }
+      if (project.user_id === user.id) {
+        sendJson(res, 400, { error: "Không thể tặng Kat Coin cho chính mình." });
+        return;
+      }
+
+      const { data, error } = await client.rpc("transfer_kat_coin", {
+        p_from_user_id: user.id,
+        p_to_user_id: project.user_id,
+        p_amount: amount
+      });
+
+      if (error) {
+        if (error.message.includes("INSUFFICIENT_BALANCE")) {
+          sendJson(res, 409, { error: "Bạn không đủ Kat Coin để thực hiện tặng.", code: "INSUFFICIENT_BALANCE" });
+          return;
+        }
+        if (error.message.includes("RECIPIENT_NOT_FOUND")) {
+          sendJson(res, 404, { error: "Không tìm thấy người nhận.", code: "RECIPIENT_NOT_FOUND" });
+          return;
+        }
+        if (error.message.includes("SELF_TRANSFER_NOT_ALLOWED")) {
+          sendJson(res, 400, { error: "Không thể tặng cho chính mình.", code: "SELF_TRANSFER_NOT_ALLOWED" });
+          return;
+        }
+        if (error.message.includes("INVALID_AMOUNT") || error.message.includes("AMOUNT_TOO_LARGE")) {
+          sendJson(res, 400, { error: "Số Kat Coin không hợp lệ.", code: "INVALID_AMOUNT" });
+          return;
+        }
+        throw error;
+      }
+
+      sendJson(res, 200, { ok: true, balance: data.senderBalance, amount });
       return;
     }
 
