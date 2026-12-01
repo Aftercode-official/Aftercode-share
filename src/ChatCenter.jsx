@@ -42,6 +42,22 @@ function formatTime(value) {
   return new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
+async function fetchOnlineUserProfiles(userIds) {
+  if (!userIds.length) return;
+  try {
+    const { data: profiles } = await apiRequest("/api/profiles/lookup", {
+      method: "POST",
+      body: { userIds }
+    });
+    if (profiles) {
+      return profiles;
+    }
+  } catch {
+    // Ignore profile fetch errors
+  }
+  return null;
+}
+
 function mergeChatMessages(current, incoming) {
   const additions = Array.isArray(incoming) ? incoming : [incoming];
   const additionIds = new Set(additions.map((message) => message.id));
@@ -110,6 +126,8 @@ export default function ChatCenter({ user, avatarFrame = "none", decorations = [
   const [error, setError] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [onlineUsers, setOnlineUsers] = useState(new Set());
+  const [onlineUserProfiles, setOnlineUserProfiles] = useState(new Map());
+  const [showOnlineUsers, setShowOnlineUsers] = useState(false);
   const chatMessagesRef = useRef(null);
   const hasInitiallyScrolledRef = useRef(false);
   const lastAutoScrolledMessageIdRef = useRef(null);
@@ -267,22 +285,34 @@ export default function ChatCenter({ user, avatarFrame = "none", decorations = [
         if (!active) return;
         const state = presenceChannel.presenceState();
         const online = new Set();
+        const newUserIds = [];
         Object.values(state).forEach((presences) => {
           presences.forEach((presence) => {
             if (presence?.user_id && presence.user_id !== user.id) {
               online.add(presence.user_id);
+              if (!onlineUserProfiles.has(presence.user_id)) {
+                newUserIds.push(presence.user_id);
+              }
             }
           });
         });
         setOnlineUsers(online);
+        if (newUserIds.length > 0) {
+          fetchOnlineUserProfiles(newUserIds);
+        }
       })
       .on("presence", { event: "join" }, ({ newPresences }) => {
         if (!active) return;
+        const newUserIds = [];
         newPresences.forEach((presence) => {
           if (presence?.user_id && presence.user_id !== user.id) {
-            setOnlineUsers((current) => new Set([...current, presence.user_id]));
+            newUserIds.push(presence.user_id);
           }
         });
+        if (newUserIds.length > 0) {
+          setOnlineUsers((current) => new Set([...current, ...newUserIds]));
+          fetchOnlineUserProfiles(newUserIds);
+        }
       })
       .on("presence", { event: "leave" }, ({ leftPresences }) => {
         if (!active) return;
@@ -290,6 +320,11 @@ export default function ChatCenter({ user, avatarFrame = "none", decorations = [
           if (presence?.user_id) {
             setOnlineUsers((current) => {
               const next = new Set(current);
+              next.delete(presence.user_id);
+              return next;
+            });
+            setOnlineUserProfiles((current) => {
+              const next = new Map(current);
               next.delete(presence.user_id);
               return next;
             });
@@ -332,6 +367,26 @@ export default function ChatCenter({ user, avatarFrame = "none", decorations = [
       }
     };
   }, [supabase, user?.id]);
+
+  // Fetch profiles for online users
+  useEffect(() => {
+    if (!user || onlineUsers.size === 0) return;
+    const missingIds = [...onlineUsers].filter((id) => !onlineUserProfiles.has(id));
+    if (missingIds.length === 0) return;
+    let active = true;
+    fetchOnlineUserProfiles(missingIds).then((profiles) => {
+      if (active && profiles) {
+        setOnlineUserProfiles((current) => {
+          const next = new Map(current);
+          profiles.forEach((profile) => {
+            next.set(profile.user_id, profile);
+          });
+          return next;
+        });
+      }
+    });
+    return () => { active = false; };
+  }, [onlineUsers, onlineUserProfiles, user?.id]);
 
   useEffect(() => {
     const ids = projectIdsKey ? projectIdsKey.split(",") : [];
@@ -544,15 +599,28 @@ export default function ChatCenter({ user, avatarFrame = "none", decorations = [
           <h1 id="chat-title">Community chat</h1>
           <p>Meet creators and talk about what you’re building.</p>
         </div>
-        <span className="chat-live"><i /> Global room</span>
+        <div className="chat-header-actions">
+          <button
+            className={`chat-online-toggle${showOnlineUsers ? " is-active" : ""}`}
+            type="button"
+            onClick={() => setShowOnlineUsers(!showOnlineUsers)}
+            aria-label="Toggle online users"
+            aria-expanded={showOnlineUsers}
+          >
+            👥 {onlineUsers.size}
+          </button>
+          <span className="chat-live"><i /> Global room</span>
+        </div>
       </header>
 
-      <div
-        ref={chatMessagesRef}
-        className="chat-messages"
-        aria-live="polite"
-        aria-label="Recent chat messages"
-      >
+      <div className="chat-layout">
+        <div className="chat-main">
+          <div
+            ref={chatMessagesRef}
+            className="chat-messages"
+            aria-live="polite"
+            aria-label="Recent chat messages"
+          >
         {(hasOlderMessages || isLoadingMessages) && (
           <button className="chat-load-older" type="button" onClick={loadOlderMessages} disabled={isLoadingMessages || isLoadingOlder}>
             {isLoadingOlder ? "Loading older messages..." : "Load older messages"}
@@ -709,9 +777,46 @@ export default function ChatCenter({ user, avatarFrame = "none", decorations = [
           </article>
           );
         }) : <div className="chat-empty"><strong>No chat here</strong><span>Be the first to say hello to the community.</span></div>}
-      </div>
+          </div>
 
-      {user ? (
+          {showOnlineUsers && onlineUsers.size > 0 && (
+            <aside className="chat-online-sidebar" aria-label="Online users">
+              <div className="chat-online-sidebar-header">
+                <h3>Online ({onlineUsers.size})</h3>
+                <button
+                  type="button"
+                  className="chat-online-close"
+                  onClick={() => setShowOnlineUsers(false)}
+                  aria-label="Close online users"
+                >×</button>
+              </div>
+              <ul className="chat-online-list">
+                {[...onlineUsers].map((userId) => {
+                  const profile = onlineUserProfiles.get(userId);
+                  const displayName = profile?.display_name?.trim() || profile?.username || "User";
+                  const avatarUrl = profile?.avatar_url;
+                  return (
+                    <li key={userId} className="chat-online-item">
+                      <button
+                        type="button"
+                        className="chat-online-avatar"
+                        onClick={() => onOpenUserProfile?.(userId)}
+                        aria-label={`View ${displayName}'s profile`}
+                      >
+                        {avatarUrl
+                          ? <img src={avatarUrl} alt="" loading="lazy" decoding="async" />
+                          : <span>{displayName.slice(0, 1).toUpperCase()}</span>}
+                        <span className="chat-online-indicator is-online" aria-label="Online" />
+                      </button>
+                      <span className="chat-online-name">{displayName}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </aside>
+          )}
+
+        {user ? (
         <form className="chat-composer" onSubmit={sendMessage}>
           <input
             ref={fileInputRef}
@@ -783,6 +888,8 @@ export default function ChatCenter({ user, avatarFrame = "none", decorations = [
           <button type="button" onClick={onSignIn}>Sign in</button>
         </div>
       )}
+      </div>
+      </div>
 
       {lightboxImage && (
         <div

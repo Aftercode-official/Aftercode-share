@@ -79,6 +79,7 @@ export default function User({
   const [profileReplyDraft, setProfileReplyDraft] = useState("");
   const [profileCommentError, setProfileCommentError] = useState("");
   const [isPostingProfileComment, setIsPostingProfileComment] = useState(false);
+  const [isProfileOnline, setIsProfileOnline] = useState(false);
   const [peopleModal, setPeopleModal] = useState(null);
   const [peopleList, setPeopleList] = useState([]);
   const [peopleError, setPeopleError] = useState("");
@@ -123,6 +124,12 @@ export default function User({
         setFavoritesCount(result.favoritesCount ?? result.favoriteProjects?.length ?? 0);
         setIsFollowing(Boolean(result.isFollowing));
         setPublicProfileError("");
+        // Check online status
+        if (profile?.last_seen) {
+          const lastSeen = new Date(profile.last_seen).getTime();
+          const now = Date.now();
+          setIsProfileOnline(now - lastSeen < 5 * 60 * 1000); // Online if seen within 5 minutes
+        }
       })
       .catch((error) => {
         if (isActive) setPublicProfileError(error.message);
@@ -534,6 +541,10 @@ export default function User({
                     <h1>{customization.displayName}</h1>
                     <p>{customization.username}</p>
                   </div>
+                  <div className="profile-online-status">
+                    <span className={`chat-online-indicator is-online`} aria-label="Online" />
+                    <span className="profile-online-text">Online</span>
+                  </div>
                   <button className="signin-btn" type="button" onClick={onOpenCustomizer}>
                     Edit Profile
                   </button>
@@ -627,6 +638,10 @@ export default function User({
                       <div>
                         <h1>{publicProfile.display_name || "Aftercode user"}</h1>
                         {publicProfile.username && <p>@{publicProfile.username.replace(/^@/, "")}</p>}
+                      </div>
+                      <div className="profile-online-status">
+                        <span className={`chat-online-indicator${isProfileOnline ? " is-online" : ""}`} aria-label={isProfileOnline ? "Online" : "Offline"} />
+                        <span className="profile-online-text">{isProfileOnline ? "Online" : "Offline"}</span>
                       </div>
                       {user?.id !== publicProfile.user_id && (
                         <button
