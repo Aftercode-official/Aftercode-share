@@ -173,7 +173,7 @@ export function createApp() {
   app.use("/api/admin/kat-coin", adminKatCoinRoutes);
 
   app.use((req, res) => {
-    sendJson(res, 404, { error: "API route not found." });
+    sendJson(res, 404, { error: `API route not found: ${req.method} ${req.originalUrl}` });
   });
 
   app.use((error, req, res, next) => {
