@@ -1142,6 +1142,22 @@ export default function App() {
     };
   }, []);
 
+  // Global presence heartbeat: appear online site-wide (not just chat/profile).
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    const ping = () => {
+      apiRequest("/api/chat/presence", { method: "POST", authenticated: true }).catch(() => {});
+    };
+    ping();
+    const interval = window.setInterval(ping, 8000);
+    const onVisible = () => { if (document.visibilityState === "visible") ping(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [user?.id]);
+
   useEffect(() => {
     if (isRestoringSession) return undefined;
 
