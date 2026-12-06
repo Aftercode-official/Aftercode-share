@@ -145,7 +145,7 @@ export default function User({
     startPresence(user?.id);
     const targetId = viewedProfileId;
     return subscribePresence((data) => {
-      setIsProfileOnline(data.online.includes(targetId));
+      setIsProfileOnline(data.online.has(targetId));
     });
   }, [viewedProfileId, user?.id]);
 
