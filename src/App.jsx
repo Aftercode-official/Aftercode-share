@@ -4,6 +4,7 @@ const ProjectPages = lazy(() => import("./ProjectPages.jsx"));
 import { getCachedPublicProfileByUsername, loadCustomization, saveCustomization as persistCustomization } from "./userStorage.js";
 import { supabase } from "./supabase.js";
 import { apiRequest } from "./api.js";
+import { startPresence } from "./presence.js";
 import { getShopAvatarFrameClass, isDragonAvatarFrame } from "./avatarFrames.js";
 const AuthModal = lazy(() => import("./AuthModal.jsx"));
 const UploadProjectModal = lazy(() => import("./UploadProjectModal.jsx"));
@@ -1142,20 +1143,10 @@ export default function App() {
     };
   }, []);
 
-  // Global presence heartbeat: appear online site-wide (not just chat/profile).
+  // Global presence: one SSE stream + heartbeat for the whole site so every
+  // user's online/offline status stays instant and consistent everywhere.
   useEffect(() => {
-    if (!user?.id) return undefined;
-    const ping = () => {
-      apiRequest("/api/chat/presence", { method: "POST", authenticated: true }).catch(() => {});
-    };
-    ping();
-    const interval = window.setInterval(ping, 8000);
-    const onVisible = () => { if (document.visibilityState === "visible") ping(); };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      window.clearInterval(interval);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
+    startPresence(user?.id);
   }, [user?.id]);
 
   useEffect(() => {

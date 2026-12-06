@@ -28,10 +28,29 @@ async function getPresencePayload() {
     db.collection("presence").find({ last_seen: { $gte: recentCutoff } })
       .project({ user_id: 1 }).toArray()
   ]);
-  return {
-    online: onlineRows.map((r) => r.user_id),
-    recent: recentRows.map((r) => r.user_id)
-  };
+  const online = onlineRows.map((r) => r.user_id);
+  const recent = recentRows.map((r) => r.user_id);
+
+  // Include fresh avatar + username for every user we report, so the client
+  // can render up-to-date identity data alongside presence.
+  const ids = [...new Set([...online, ...recent])];
+  let users = {};
+  if (ids.length) {
+    const profileRows = await db.collection("profiles")
+      .find({ user_id: { $in: ids } })
+      .project({ user_id: 1, display_name: 1, username: 1, avatar_url: 1 })
+      .toArray();
+    users = {};
+    for (const p of profileRows) {
+      users[p.user_id] = {
+        display_name: p.display_name || "",
+        username: p.username || "",
+        avatar_url: p.avatar_url || ""
+      };
+    }
+  }
+
+  return { online, recent, users };
 }
 
 async function broadcastPresence(force = false) {

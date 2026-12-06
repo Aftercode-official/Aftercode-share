@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { getCachedProfileStats, getCachedPublicProfile, loadPublicProfile, apiFollow, cacheProfileStats, loadFollowList } from "./userStorage.js";
 import { supabase } from "./supabase.js";
 import { apiRequest } from "./api.js";
+import { startPresence, subscribePresence } from "./presence.js";
 import { getShopAvatarFrameClass, isDragonAvatarFrame } from "./avatarFrames.js";
 import BearAvatarFrame from "./assets/bear-avatar-frame.png";
 import ProjectThumbnail from "./ProjectThumbnail.jsx";
@@ -124,11 +125,11 @@ export default function User({
         setFavoritesCount(result.favoritesCount ?? result.favoriteProjects?.length ?? 0);
         setIsFollowing(Boolean(result.isFollowing));
         setPublicProfileError("");
-        // Check online status
+        // Initial fallback only; the SSE presence stream keeps this accurate.
+        setIsProfileOnline(false);
         if (profile?.last_seen) {
           const lastSeen = new Date(profile.last_seen).getTime();
-          const now = Date.now();
-          setIsProfileOnline(now - lastSeen < 5 * 60 * 1000); // Online if seen within 5 minutes
+          setIsProfileOnline(Date.now() - lastSeen < 20_000);
         }
       })
       .catch((error) => {
@@ -137,48 +138,15 @@ export default function User({
     return () => { isActive = false; };
   }, [page, selectedUserId, user?.id, initialCachedStats]);
 
-  // Realtime presence: subscribe to SSE stream (works for guests too) so the
-  // profile online/offline dot updates instantly. Only signed-in users send a
-  // heartbeat to mark themselves online.
+  // Realtime presence from the global store (instant, site-wide, works for
+  // guests). Only signed-in users send a heartbeat to mark themselves online.
   useEffect(() => {
     if (!viewedProfileId) return undefined;
-    let active = true;
-    const rawBase = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
-    const apiBase = rawBase && !rawBase.endsWith("/api") ? `${rawBase}/api` : rawBase;
+    startPresence(user?.id);
     const targetId = viewedProfileId;
-
-    const ping = () => {
-      if (!user) return;
-      apiRequest("/api/chat/presence", { method: "POST", authenticated: true }).catch(() => {});
-    };
-    const applyData = (data) => {
-      if (!active || !data) return;
-      const online = Array.isArray(data.online) ? data.online : [];
-      setIsProfileOnline(online.includes(targetId));
-    };
-
-    ping();
-    apiRequest("/api/chat/presence").then(applyData).catch(() => {});
-
-    let es = null;
-    if (typeof EventSource !== "undefined" && apiBase) {
-      es = new EventSource(`${apiBase}/chat/presence/stream`);
-      es.onmessage = (event) => {
-        try { applyData(JSON.parse(event.data)); } catch { /* ignore */ }
-      };
-    }
-
-    const interval = window.setInterval(() => {
-      if (!active) return;
-      ping();
-      if (!es) apiRequest("/api/chat/presence").then(applyData).catch(() => {});
-    }, 8000);
-
-    return () => {
-      active = false;
-      window.clearInterval(interval);
-      if (es) es.close();
-    };
+    return subscribePresence((data) => {
+      setIsProfileOnline(data.online.includes(targetId));
+    });
   }, [viewedProfileId, user?.id]);
 
   useEffect(() => {

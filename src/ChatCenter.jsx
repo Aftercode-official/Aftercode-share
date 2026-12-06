@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiRequest } from "./api.js";
+import { startPresence, subscribePresence } from "./presence.js";
 import { supabase } from "./supabase.js";
 import { getProjectIdsFromText } from "./projectLinks.js";
 import { getShopAvatarFrameClass, isDragonAvatarFrame } from "./avatarFrames.js";
@@ -128,13 +129,13 @@ export default function ChatCenter({ user, avatarFrame = "none", decorations = [
   const [onlineUsers, setOnlineUsers] = useState(new Set());
   const [recentUsers, setRecentUsers] = useState([]);
   const [onlineUserProfiles, setOnlineUserProfiles] = useState(new Map());
+  const [presenceUsers, setPresenceUsers] = useState({});
   const chatMessagesRef = useRef(null);
   const hasInitiallyScrolledRef = useRef(false);
   const lastAutoScrolledMessageIdRef = useRef(null);
   const pendingScrollRestoreRef = useRef(null);
   const hasLoadedInitialPageRef = useRef(false);
   const fileInputRef = useRef(null);
-  const heartbeatIntervalRef = useRef(null);
   const isAuthenticated = Boolean(user);
   const projectIdsKey = [...new Set(messages.flatMap((message) => getProjectIdsFromText(message.text)))].slice(-12).join(",");
   const lastMessageId = messages.at(-1)?.id;
@@ -266,51 +267,14 @@ export default function ChatCenter({ user, avatarFrame = "none", decorations = [
     };
   }, []);
 
-  // Presence tracking via SSE stream + heartbeat (instant online/offline)
+  // Presence from the global store (instant, site-wide, works for guests).
   useEffect(() => {
-    if (!user) return undefined;
-    let active = true;
-    const apiBase = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
-
-    const ping = () => {
-      apiRequest("/api/chat/presence", { method: "POST", authenticated: true }).catch(() => {});
-    };
-    const applyData = (data) => {
-      if (!active || !data) return;
-      setOnlineUsers(new Set(data.online || []));
+    startPresence(user?.id);
+    return subscribePresence((data) => {
+      setOnlineUsers(data.online);
       setRecentUsers(data.recent || []);
-    };
-
-    ping();
-
-    let es = null;
-    if (typeof EventSource !== "undefined" && apiBase) {
-      es = new EventSource(`${apiBase}/chat/presence/stream`);
-      es.onmessage = (event) => {
-        try {
-          applyData(JSON.parse(event.data));
-        } catch {
-          // Ignore malformed events
-        }
-      };
-    }
-
-    heartbeatIntervalRef.current = window.setInterval(() => {
-      if (!active) return;
-      ping();
-      if (!es) {
-        apiRequest("/api/chat/presence").then(applyData).catch(() => {});
-      }
-    }, 8000);
-
-    return () => {
-      active = false;
-      if (heartbeatIntervalRef.current) {
-        window.clearInterval(heartbeatIntervalRef.current);
-        heartbeatIntervalRef.current = null;
-      }
-      if (es) es.close();
-    };
+      setPresenceUsers(data.users || {});
+    });
   }, [user?.id]);
 
   const memberIds = useMemo(() => {
@@ -324,7 +288,7 @@ export default function ChatCenter({ user, avatarFrame = "none", decorations = [
   const members = useMemo(() => {
     return memberIds
       .map((id) => {
-        const profile = onlineUserProfiles.get(id);
+        const profile = presenceUsers[id] || onlineUserProfiles.get(id);
         const message = [...messages].reverse().find((m) => m.user_id === id);
         const displayName = profile?.display_name?.trim()
           || profile?.username
@@ -337,7 +301,7 @@ export default function ChatCenter({ user, avatarFrame = "none", decorations = [
         if (a.online !== b.online) return a.online ? -1 : 1;
         return a.displayName.localeCompare(b.displayName);
       });
-  }, [memberIds, onlineUserProfiles, onlineUsers, messages]);
+  }, [memberIds, onlineUserProfiles, presenceUsers, onlineUsers, messages]);
 
   // Fetch profiles for members (online, recent, and message authors)
   useEffect(() => {
@@ -571,7 +535,7 @@ export default function ChatCenter({ user, avatarFrame = "none", decorations = [
           <p>Meet creators and talk about what you’re building.</p>
         </div>
         <div className="chat-header-actions">
-          <span className="chat-online-count">👥 {members.length}</span>
+          <span className="chat-online-count">👥 {members.filter((m) => m.online).length} online</span>
           <span className="chat-live"><i /> Global room</span>
         </div>
       </header>

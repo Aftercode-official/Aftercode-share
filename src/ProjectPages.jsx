@@ -63,6 +63,7 @@ export default function ProjectPages({
   const [isDonating, setIsDonating] = useState(false);
   const [donations, setDonations] = useState([]);
   const [isLoadingDonations, setIsLoadingDonations] = useState(false);
+  const [pendingComments, setPendingComments] = useState([]);
 
   // Load donations when selectedProject changes
   useEffect(() => {
@@ -151,10 +152,27 @@ export default function ProjectPages({
       if (isInteractionPending) return;
       const text = commentDraft.trim();
       if (!text) return;
+      const pendingId = `pending-comment-${crypto.randomUUID()}`;
+      const optimistic = {
+        id: pendingId,
+        userId: user.id,
+        author: user.user_metadata?.display_name || user.email?.split("@")[0] || "You",
+        avatarUrl: user.user_metadata?.avatar_url || "",
+        avatarFrame: "none",
+        text,
+        created_at: new Date().toISOString(),
+        pending: true
+      };
+      setPendingComments((current) => [...current, optimistic]);
+      setCommentDraft("");
       setIsInteractionPending(true);
       try {
         const saved = await onInteractionChange("comment", { text });
-        if (saved) setCommentDraft("");
+        setPendingComments((current) => current.filter((comment) => comment.id !== pendingId));
+        if (!saved) setCommentDraft(text);
+      } catch (error) {
+        setPendingComments((current) => current.filter((comment) => comment.id !== pendingId));
+        setCommentDraft(text);
       } finally {
         setIsInteractionPending(false);
       }
@@ -510,7 +528,7 @@ export default function ProjectPages({
             )}
 
             <section className="project-detail-card project-comments">
-              <h2>Comments <span>{currentInteraction.comments.length}</span></h2>
+              <h2>Comments <span>{currentInteraction.comments.length + pendingComments.length}</span></h2>
               <form className="project-comment-form" onSubmit={submitComment}>
                 <div className="comment-input-wrap">
                   <textarea
@@ -571,7 +589,7 @@ export default function ProjectPages({
                 </button>
               </form>
               <div className="project-comment-list">
-                {currentInteraction.comments.map((comment) => {
+                {[...currentInteraction.comments, ...pendingComments].map((comment) => {
                   const frameImage = comment.avatarFrame === "bear"
                     ? BearAvatarFrame
                     : decorations.find((item) => item.id === comment.avatarFrame)?.imageUrl;
@@ -606,7 +624,7 @@ export default function ProjectPages({
                   </article>
                   );
                 })}
-                {currentInteraction.comments.length === 0 && <p className="project-empty-comments">Be the first to comment.</p>}
+                {currentInteraction.comments.length === 0 && pendingComments.length === 0 && <p className="project-empty-comments">Be the first to comment.</p>}
               </div>
             </section>
           </div>
