@@ -49,6 +49,10 @@ export function createApp() {
   app.use(express.json({ limit: "5mb" }));
   app.use(authenticate);
 
+  app.get("/api/health", (req, res) => {
+    sendJson(res, 200, { status: "ok" });
+  });
+
   // ---- File storage (GridFS) ----
   app.get("/files/:bucket/*", async (req, res) => {
     try {
