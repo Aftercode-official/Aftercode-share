@@ -199,8 +199,8 @@ export default function AuthModal({ onClose, onAuthenticated, initialMode = "sig
 
         {!isSupabaseConfigured && (
           <p className="auth-notice" role="status">
-            Email sign-in is not configured yet. Set <code>VITE_SUPABASE_URL</code> and
-            <code> VITE_SUPABASE_ANON_KEY</code> in <code>.env.local</code>, then restart the dev server.
+            Email sign-in is not configured yet. Set <code>VITE_API_BASE_URL</code> in
+            <code> .env.local</code>, then restart the dev server.
           </p>
         )}
 

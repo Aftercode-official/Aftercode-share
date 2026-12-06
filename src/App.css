@@ -2165,3 +2165,77 @@ a {
   background: var(--brutal-panel-2) !important;
   color: var(--brutal-white) !important;
 }
+/* Discord-style presence status dot overlaying avatar and frame */
+.chat-avatar-status {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background-color: #6b7280;
+  z-index: 6;
+  pointer-events: none;
+}
+.chat-avatar-status.is-online {
+  background-color: #22c55e;
+  box-shadow: 0 0 0 2px #fff, 0 0 6px rgba(34, 197, 94, 0.9);
+}
+.chat-online-item.is-offline .chat-online-name {
+  color: #9ca3af;
+}
+.chat-online-count {
+  font-size: 0.8rem;
+  font-weight: 700;
+  opacity: 0.9;
+}
+
+/* Discord-style member groups */
+.chat-member-groups {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.chat-member-group-title {
+  margin: 0.25rem 0.25rem 0.4rem;
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #9ca3af;
+}
+.chat-member-group.is-offline .chat-online-item {
+  opacity: 0.55;
+  filter: brightness(0.85);
+}
+.chat-member-group.is-offline .chat-online-name {
+  color: #9ca3af;
+}
+
+/* Smaller member rows and chat header */
+.chat-online-item {
+  padding: 0.35rem;
+  gap: 0.5rem;
+}
+.chat-online-avatar {
+  width: 30px;
+  height: 30px;
+  font-size: 0.75rem;
+}
+.chat-online-name {
+  font-size: 0.78rem;
+}
+.chat-member-group-title {
+  font-size: 0.62rem;
+  margin: 0.15rem 0.25rem 0.3rem;
+}
+.chat-heading h1 {
+  font-size: 1.35rem;
+}
+.chat-heading p {
+  font-size: 0.85rem;
+}

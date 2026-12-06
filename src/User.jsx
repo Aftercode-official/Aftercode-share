@@ -137,6 +137,47 @@ export default function User({
     return () => { isActive = false; };
   }, [page, selectedUserId, user?.id, initialCachedStats]);
 
+  // Realtime presence: subscribe to SSE stream + heartbeat so the profile
+  // online/offline dot updates instantly and continuously.
+  useEffect(() => {
+    if (!viewedProfileId || !user) return undefined;
+    let active = true;
+    const apiBase = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+    const targetId = viewedProfileId;
+
+    const ping = () => {
+      apiRequest("/api/chat/presence", { method: "POST", authenticated: true }).catch(() => {});
+    };
+    const applyData = (data) => {
+      if (!active || !data) return;
+      const online = Array.isArray(data.online) ? data.online : [];
+      setIsProfileOnline(online.includes(targetId));
+    };
+
+    ping();
+    apiRequest("/api/chat/presence").then(applyData).catch(() => {});
+
+    let es = null;
+    if (typeof EventSource !== "undefined" && apiBase) {
+      es = new EventSource(`${apiBase}/chat/presence/stream`);
+      es.onmessage = (event) => {
+        try { applyData(JSON.parse(event.data)); } catch { /* ignore */ }
+      };
+    }
+
+    const interval = window.setInterval(() => {
+      if (!active) return;
+      ping();
+      if (!es) apiRequest("/api/chat/presence").then(applyData).catch(() => {});
+    }, 8000);
+
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      if (es) es.close();
+    };
+  }, [viewedProfileId, user?.id]);
+
   useEffect(() => {
     if (!viewedProfileId) {
       setProfileComments([]);
@@ -534,16 +575,13 @@ export default function User({
                 {avatarFrameImage(customization.avatarFrame) && (
                   <img className={`avatar-frame-overlay${customization.avatarFrame === "bear" ? " is-bear-avatar-frame" : isDragonAvatarFrame(customization.avatarFrame) ? " is-dragon-avatar-frame" : getShopAvatarFrameClass(customization.avatarFrame)}`} src={avatarFrameImage(customization.avatarFrame)} alt="" aria-hidden="true" />
                 )}
+                <span className="chat-avatar-status is-online" aria-label="Online" />
               </div>
               <div className="profile-identity-main">
                 <div className="profile-title-row">
                   <div>
                     <h1>{customization.displayName}</h1>
                     <p>{customization.username}</p>
-                  </div>
-                  <div className="profile-online-status">
-                    <span className={`chat-online-indicator is-online`} aria-label="Online" />
-                    <span className="profile-online-text">Online</span>
                   </div>
                   <button className="signin-btn" type="button" onClick={onOpenCustomizer}>
                     Edit Profile
@@ -632,16 +670,13 @@ export default function User({
                     {avatarFrameImage(publicProfile.avatar_frame) && (
                       <img className={`avatar-frame-overlay${publicProfile.avatar_frame === "bear" ? " is-bear-avatar-frame" : isDragonAvatarFrame(publicProfile.avatar_frame) ? " is-dragon-avatar-frame" : getShopAvatarFrameClass(publicProfile.avatar_frame)}`} src={avatarFrameImage(publicProfile.avatar_frame)} alt="" aria-hidden="true" />
                     )}
+                    <span className={`chat-avatar-status${isProfileOnline ? " is-online" : ""}`} aria-label={isProfileOnline ? "Online" : "Offline"} />
                   </div>
                   <div className="profile-identity-main">
                     <div className="profile-title-row">
                       <div>
                         <h1>{publicProfile.display_name || "Aftercode user"}</h1>
                         {publicProfile.username && <p>@{publicProfile.username.replace(/^@/, "")}</p>}
-                      </div>
-                      <div className="profile-online-status">
-                        <span className={`chat-online-indicator${isProfileOnline ? " is-online" : ""}`} aria-label={isProfileOnline ? "Online" : "Offline"} />
-                        <span className="profile-online-text">{isProfileOnline ? "Online" : "Offline"}</span>
                       </div>
                       {user?.id !== publicProfile.user_id && (
                         <button

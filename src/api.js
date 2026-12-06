@@ -1,9 +1,7 @@
 import { supabase } from "./supabase.js";
 
 const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, "");
-const apiBaseUrl = configuredApiBaseUrl || (import.meta.env.PROD && import.meta.env.VITE_SUPABASE_URL
-  ? `${import.meta.env.VITE_SUPABASE_URL.replace(/\/$/, "")}/functions/v1/api`
-  : "");
+const apiBaseUrl = configuredApiBaseUrl || "";
 
 // Cache promise đang bay để dedupe request trùng
 const inflightRequests = new Map();
@@ -24,9 +22,6 @@ export async function apiRequest(path, { method = "GET", body, authenticated = f
   }
 
   const headers = {};
-  if (apiBaseUrl && import.meta.env.VITE_SUPABASE_ANON_KEY) {
-    headers.apikey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-  }
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
@@ -57,7 +52,7 @@ export async function apiRequest(path, { method = "GET", body, authenticated = f
     if (!contentType.toLowerCase().includes("application/json")) {
       if (response.ok) {
         throw new Error(
-          `The API endpoint ${path} did not return JSON. In production, verify that the Supabase "api" Edge Function is deployed.`
+          `The API endpoint ${path} did not return JSON. In production, verify that the Aftercode API server is running.`
         );
       }
       throw new Error(`Request to ${path} failed with status ${response.status}.`);

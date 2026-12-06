@@ -28,20 +28,17 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Verify Supabase configuration
+      - name: Verify API configuration
         run: |
-          test -n "$VITE_SUPABASE_URL" || (echo "Missing Actions variable: VITE_SUPABASE_URL" && exit 1)
-          test -n "$VITE_SUPABASE_ANON_KEY" || (echo "Missing Actions variable: VITE_SUPABASE_ANON_KEY" && exit 1)
+          test -n "$VITE_API_BASE_URL" || (echo "Missing Actions variable: VITE_API_BASE_URL" && exit 1)
         env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
       - name: Build
         run: |
           npm run build
           ls
         env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
       - name: Support client-side routes
         run: cp dist/index.html dist/404.html
       - name: Configure Pages

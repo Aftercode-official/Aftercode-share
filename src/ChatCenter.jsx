@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { apiRequest } from "./api.js";
 import { supabase } from "./supabase.js";
 import { getProjectIdsFromText } from "./projectLinks.js";
@@ -126,15 +126,14 @@ export default function ChatCenter({ user, avatarFrame = "none", decorations = [
   const [error, setError] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [onlineUsers, setOnlineUsers] = useState(new Set());
+  const [recentUsers, setRecentUsers] = useState([]);
   const [onlineUserProfiles, setOnlineUserProfiles] = useState(new Map());
-  const [showOnlineUsers, setShowOnlineUsers] = useState(false);
   const chatMessagesRef = useRef(null);
   const hasInitiallyScrolledRef = useRef(false);
   const lastAutoScrolledMessageIdRef = useRef(null);
   const pendingScrollRestoreRef = useRef(null);
   const hasLoadedInitialPageRef = useRef(false);
   const fileInputRef = useRef(null);
-  const presenceChannelRef = useRef(null);
   const heartbeatIntervalRef = useRef(null);
   const isAuthenticated = Boolean(user);
   const projectIdsKey = [...new Set(messages.flatMap((message) => getProjectIdsFromText(message.text)))].slice(-12).join(",");
@@ -267,92 +266,42 @@ export default function ChatCenter({ user, avatarFrame = "none", decorations = [
     };
   }, []);
 
-  // Presence tracking for online/offline status
+  // Presence tracking via SSE stream + heartbeat (instant online/offline)
   useEffect(() => {
-    if (!supabase || !user) return undefined;
-
+    if (!user) return undefined;
     let active = true;
+    const apiBase = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 
-    const presenceChannel = supabase
-      .channel("aftercode-chat-presence", {
-        config: {
-          presence: {
-            key: user.id
-          }
-        }
-      })
-      .on("presence", { event: "sync" }, () => {
-        if (!active) return;
-        const state = presenceChannel.presenceState();
-        const online = new Set();
-        const newUserIds = [];
-        Object.values(state).forEach((presences) => {
-          presences.forEach((presence) => {
-            if (presence?.user_id && presence.user_id !== user.id) {
-              online.add(presence.user_id);
-              if (!onlineUserProfiles.has(presence.user_id)) {
-                newUserIds.push(presence.user_id);
-              }
-            }
-          });
-        });
-        setOnlineUsers(online);
-        if (newUserIds.length > 0) {
-          fetchOnlineUserProfiles(newUserIds);
-        }
-      })
-      .on("presence", { event: "join" }, ({ newPresences }) => {
-        if (!active) return;
-        const newUserIds = [];
-        newPresences.forEach((presence) => {
-          if (presence?.user_id && presence.user_id !== user.id) {
-            newUserIds.push(presence.user_id);
-          }
-        });
-        if (newUserIds.length > 0) {
-          setOnlineUsers((current) => new Set([...current, ...newUserIds]));
-          fetchOnlineUserProfiles(newUserIds);
-        }
-      })
-      .on("presence", { event: "leave" }, ({ leftPresences }) => {
-        if (!active) return;
-        leftPresences.forEach((presence) => {
-          if (presence?.user_id) {
-            setOnlineUsers((current) => {
-              const next = new Set(current);
-              next.delete(presence.user_id);
-              return next;
-            });
-            setOnlineUserProfiles((current) => {
-              const next = new Map(current);
-              next.delete(presence.user_id);
-              return next;
-            });
-          }
-        });
-      })
-      .subscribe(async (status) => {
-        if (status === "SUBSCRIBED" && active) {
-          await presenceChannel.track({
-            user_id: user.id,
-            online_at: new Date().toISOString()
-          });
-          // Start heartbeat to update presence every 30 seconds
-          heartbeatIntervalRef.current = window.setInterval(async () => {
-            if (!active) return;
-            try {
-              await presenceChannel.track({
-                user_id: user.id,
-                online_at: new Date().toISOString()
-              });
-            } catch {
-              // Ignore heartbeat errors
-            }
-          }, 30000);
-        }
-      });
+    const ping = () => {
+      apiRequest("/api/chat/presence", { method: "POST", authenticated: true }).catch(() => {});
+    };
+    const applyData = (data) => {
+      if (!active || !data) return;
+      setOnlineUsers(new Set(data.online || []));
+      setRecentUsers(data.recent || []);
+    };
 
-    presenceChannelRef.current = presenceChannel;
+    ping();
+
+    let es = null;
+    if (typeof EventSource !== "undefined" && apiBase) {
+      es = new EventSource(`${apiBase}/chat/presence/stream`);
+      es.onmessage = (event) => {
+        try {
+          applyData(JSON.parse(event.data));
+        } catch {
+          // Ignore malformed events
+        }
+      };
+    }
+
+    heartbeatIntervalRef.current = window.setInterval(() => {
+      if (!active) return;
+      ping();
+      if (!es) {
+        apiRequest("/api/chat/presence").then(applyData).catch(() => {});
+      }
+    }, 8000);
 
     return () => {
       active = false;
@@ -360,18 +309,40 @@ export default function ChatCenter({ user, avatarFrame = "none", decorations = [
         window.clearInterval(heartbeatIntervalRef.current);
         heartbeatIntervalRef.current = null;
       }
-      if (presenceChannelRef.current) {
-        presenceChannelRef.current.untrack().catch(() => {});
-        supabase.removeChannel(presenceChannelRef.current);
-        presenceChannelRef.current = null;
-      }
+      if (es) es.close();
     };
-  }, [supabase, user?.id]);
+  }, [user?.id]);
 
-  // Fetch profiles for online users
+  const memberIds = useMemo(() => {
+    const ids = new Set([...onlineUsers, ...recentUsers]);
+    messages.forEach((message) => {
+      if (message.user_id) ids.add(message.user_id);
+    });
+    return [...ids];
+  }, [onlineUsers, recentUsers, messages]);
+
+  const members = useMemo(() => {
+    return memberIds
+      .map((id) => {
+        const profile = onlineUserProfiles.get(id);
+        const message = [...messages].reverse().find((m) => m.user_id === id);
+        const displayName = profile?.display_name?.trim()
+          || profile?.username
+          || message?.author
+          || "User";
+        const avatarUrl = profile?.avatar_url || message?.avatar_url || "";
+        return { id, displayName, avatarUrl, online: onlineUsers.has(id) };
+      })
+      .sort((a, b) => {
+        if (a.online !== b.online) return a.online ? -1 : 1;
+        return a.displayName.localeCompare(b.displayName);
+      });
+  }, [memberIds, onlineUserProfiles, onlineUsers, messages]);
+
+  // Fetch profiles for members (online, recent, and message authors)
   useEffect(() => {
-    if (!user || onlineUsers.size === 0) return;
-    const missingIds = [...onlineUsers].filter((id) => !onlineUserProfiles.has(id));
+    if (memberIds.length === 0) return;
+    const missingIds = memberIds.filter((id) => !onlineUserProfiles.has(id));
     if (missingIds.length === 0) return;
     let active = true;
     fetchOnlineUserProfiles(missingIds).then((profiles) => {
@@ -386,7 +357,7 @@ export default function ChatCenter({ user, avatarFrame = "none", decorations = [
       }
     });
     return () => { active = false; };
-  }, [onlineUsers, onlineUserProfiles, user?.id]);
+  }, [memberIds, onlineUserProfiles]);
 
   useEffect(() => {
     const ids = projectIdsKey ? projectIdsKey.split(",") : [];
@@ -600,15 +571,7 @@ export default function ChatCenter({ user, avatarFrame = "none", decorations = [
           <p>Meet creators and talk about what you’re building.</p>
         </div>
         <div className="chat-header-actions">
-          <button
-            className={`chat-online-toggle${showOnlineUsers ? " is-active" : ""}`}
-            type="button"
-            onClick={() => setShowOnlineUsers(!showOnlineUsers)}
-            aria-label="Toggle online users"
-            aria-expanded={showOnlineUsers}
-          >
-            👥 {onlineUsers.size}
-          </button>
+          <span className="chat-online-count">👥 {members.length}</span>
           <span className="chat-live"><i /> Global room</span>
         </div>
       </header>
@@ -656,6 +619,9 @@ export default function ChatCenter({ user, avatarFrame = "none", decorations = [
               {frameImage
                 ? <img className={`chat-avatar-frame-overlay${frameId === "bear" ? " is-bear-avatar-frame" : isDragonAvatarFrame(frameId) ? " is-dragon-avatar-frame" : getShopAvatarFrameClass(frameId)}`} src={frameImage} alt="" aria-hidden="true" />
                 : null}
+              {message.user_id && (
+                <span className={`chat-avatar-status${onlineUsers.has(message.user_id) ? " is-online" : " is-offline"}`} aria-hidden="true" />
+              )}
             </button>
             <div className="chat-message-body">
               <div className="chat-message-meta">
@@ -667,9 +633,6 @@ export default function ChatCenter({ user, avatarFrame = "none", decorations = [
                 >
                   {message.author}
                 </button>
-                {message.user_id && message.user_id !== user?.id && (
-                  <span className={`chat-online-indicator${onlineUsers.has(message.user_id) ? " is-online" : ""}`} aria-label={onlineUsers.has(message.user_id) ? "Online" : "Offline"} />
-                )}
                 <time dateTime={message.created_at}>{formatTime(message.created_at)}</time>
               </div>
               {message.reply_to_message_id && (
@@ -779,43 +742,6 @@ export default function ChatCenter({ user, avatarFrame = "none", decorations = [
         }) : <div className="chat-empty"><strong>No chat here</strong><span>Be the first to say hello to the community.</span></div>}
           </div>
 
-          {showOnlineUsers && onlineUsers.size > 0 && (
-            <aside className="chat-online-sidebar" aria-label="Online users">
-              <div className="chat-online-sidebar-header">
-                <h3>Online ({onlineUsers.size})</h3>
-                <button
-                  type="button"
-                  className="chat-online-close"
-                  onClick={() => setShowOnlineUsers(false)}
-                  aria-label="Close online users"
-                >×</button>
-              </div>
-              <ul className="chat-online-list">
-                {[...onlineUsers].map((userId) => {
-                  const profile = onlineUserProfiles.get(userId);
-                  const displayName = profile?.display_name?.trim() || profile?.username || "User";
-                  const avatarUrl = profile?.avatar_url;
-                  return (
-                    <li key={userId} className="chat-online-item">
-                      <button
-                        type="button"
-                        className="chat-online-avatar"
-                        onClick={() => onOpenUserProfile?.(userId)}
-                        aria-label={`View ${displayName}'s profile`}
-                      >
-                        {avatarUrl
-                          ? <img src={avatarUrl} alt="" loading="lazy" decoding="async" />
-                          : <span>{displayName.slice(0, 1).toUpperCase()}</span>}
-                        <span className="chat-online-indicator is-online" aria-label="Online" />
-                      </button>
-                      <span className="chat-online-name">{displayName}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </aside>
-          )}
-
         {user ? (
         <form className="chat-composer" onSubmit={sendMessage}>
           <input
@@ -889,6 +815,40 @@ export default function ChatCenter({ user, avatarFrame = "none", decorations = [
         </div>
       )}
       </div>
+
+      <aside className="chat-online-sidebar" aria-label="Members">
+        <div className="chat-online-sidebar-header">
+          <h3>Members ({members.length})</h3>
+        </div>
+        <div className="chat-member-groups">
+          {[{ key: "online", label: "Online", list: members.filter((m) => m.online) },
+            { key: "offline", label: "Offline", list: members.filter((m) => !m.online) }]
+            .filter((group) => group.list.length > 0)
+            .map((group) => (
+              <section key={group.key} className={`chat-member-group is-${group.key}`}>
+                <h4 className="chat-member-group-title">{group.label} — {group.list.length}</h4>
+                <ul className="chat-online-list">
+                  {group.list.map((member) => (
+                    <li key={member.id} className={`chat-online-item${member.online ? " is-online" : " is-offline"}`}>
+                      <button
+                        type="button"
+                        className="chat-online-avatar"
+                        onClick={() => onOpenUserProfile?.(member.id)}
+                        aria-label={`View ${member.displayName}'s profile`}
+                      >
+                        {member.avatarUrl
+                          ? <img src={member.avatarUrl} alt="" loading="lazy" decoding="async" />
+                          : <span>{member.displayName.slice(0, 1).toUpperCase()}</span>}
+                        <span className={`chat-avatar-status${member.online ? " is-online" : " is-offline"}`} aria-hidden="true" />
+                      </button>
+                      <span className="chat-online-name">{member.displayName}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+        </div>
+      </aside>
       </div>
 
       {lightboxImage && (

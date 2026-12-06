@@ -1,127 +1,92 @@
 # Aftercode Share
 
-Aftercode Share is a React + Vite app for discovering and sharing Scratch projects. GitHub Pages hosts the frontend and a Supabase Edge Function provides the API backed by Supabase Auth and PostgreSQL.
+Aftercode Share is a React + Vite app for discovering and sharing Scratch projects. GitHub Pages (or any static host) serves the frontend, and a Node.js + Express API backed by **MongoDB Atlas** provides authentication, projects, chat, profiles, events, and the Kat Coin shop.
 
-## Backend setup
+## Architecture
 
-1. Create a Supabase project and enable email/password sign-in under **Authentication → Providers**.
-2. Run [`supabase/migrations/20261011000000_create_projects.sql`](./supabase/migrations/20261011000000_create_projects.sql) in the Supabase SQL Editor.
-3. Run [`supabase/migrations/20261012000000_add_community_features.sql`](./supabase/migrations/20261012000000_add_community_features.sql) to add project interactions, activity, notifications, and events.
-4. Run [`supabase/migrations/20261014000000_add_global_chat.sql`](./supabase/migrations/20261014000000_add_global_chat.sql) to add the shared community chat.
-5. Run [`supabase/migrations/20261015000000_add_chat_media.sql`](./supabase/migrations/20261015000000_add_chat_media.sql) to enable public chat image and video attachments.
-6. Run [`supabase/migrations/20261029000000_add_featured_projects.sql`](./supabase/migrations/20261029000000_add_featured_projects.sql) to add admin-managed featured projects.
-7. Copy `.env.example` to `.env.local` and fill in the values:
-   - `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are public client settings. Use these with Supabase Auth in the browser.
-   - `VITE_API_BASE_URL` is optional and is mainly useful for local Supabase Edge Function development. Production builds default to `${VITE_SUPABASE_URL}/functions/v1/api`.
-   - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are server-only settings. Never expose or prefix the service role key with `VITE_`.
-   - `EVENT_ADMIN_USER_IDS` is a comma-separated list of Supabase user UUIDs allowed to create events. Leave it unset to disable event creation through the API.
-8. The Admin Panel and admin APIs allow the `katboizz` and `thinh1234231t` accounts, configured in `shared/adminUsers.js`. Apply `supabase/migrations/20261031170000_add_thinh_admin.sql` in the Supabase SQL Editor so both admins can send global announcements.
-9. Deploy the API to Supabase Edge Functions as described below. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as GitHub Actions variables so the Pages workflow can build the frontend.
+- **Frontend**: React + Vite (`src/`). Talks to the API via `VITE_API_BASE_URL`.
+- **Backend**: Node.js + Express (`server/`). Uses the MongoDB Node driver, `bcryptjs` for password hashing, `jsonwebtoken` for sessions, and GridFS for file storage (`.sb3` projects, thumbnails, chat media).
+- **Auth**: Custom email/username + password auth. The server issues a JWT access token; the browser stores it and sends it as `Authorization: Bearer <token>`.
+- **Storage**: Files are stored in MongoDB GridFS (`project-files` and `chat-media` buckets) and served from `${PUBLIC_BASE_URL}/files/<bucket>/<path>`.
 
-## Deploying the API to Supabase Edge Functions
+## Running locally
 
-The GitHub Pages frontend can use the `api` Supabase Edge Function instead of Vercel. The function reuses the existing API handlers, validates Supabase access tokens itself, and accepts browser requests from the GitHub Pages site.
-
-1. In a terminal, install/use the Supabase CLI and link this repository to the existing Supabase project:
+1. Copy `.env.example` to `.env` and fill in the values:
+   - `MONGODB_URI` — MongoDB Atlas connection string.
+   - `MONGODB_DB` — database name (default `aftercode`).
+   - `JWT_SECRET` — long random string used to sign access tokens.
+   - `PUBLIC_BASE_URL` — public URL of the API server (used to build file URLs).
+   - `ALLOWED_ORIGINS` — comma-separated list of allowed frontend origins.
+   - `EVENT_ADMIN_USER_IDS` — comma-separated user IDs allowed to create events.
+2. Install dependencies and start the API and frontend:
 
    ```sh
-   npx supabase login
-   npx supabase link --project-ref YOUR_PROJECT_REF
+   npm install
+   npm run dev:api   # Express API on http://localhost:3001
+   npm run dev       # Vite frontend on http://localhost:5173
    ```
 
-2. Deploy the API function:
+3. Set `VITE_API_BASE_URL=http://localhost:3001/api` in `.env` (or `.env.local`) for the frontend.
 
-   ```sh
-   npx supabase functions deploy api
-   ```
+Use Node.js 22 LTS. The repository pins Node 22 in `.nvmrc` and `package.json`.
 
-   `supabase/config.toml` disables gateway JWT verification for this function because public read routes are allowed. Protected routes still verify bearer tokens in the API handlers.
+## Deploying
 
-3. In the GitHub repository, add Actions variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` under **Settings → Secrets and variables → Actions → Variables**. The Pages workflow uses these public client settings to build the frontend. Never add the Supabase service-role key to GitHub Pages or a `VITE_` variable; Supabase injects it into Edge Functions.
-
-4. In Supabase **Authentication → URL Configuration**, add `https://aftercode-official.github.io/Aftercode-share/` to the allowed redirect URLs. Set the site URL to the Pages URL if this project no longer uses another production frontend.
-
-5. Apply any unapplied SQL migrations to the Supabase project, including the chat reports/replies migration, then push the frontend workflow to `main`:
-
-   ```sh
-   git add README.md .env.example src/api.js serverless-handlers shared/adminUsers.js supabase/config.toml supabase/functions
-   git commit -m "Deploy API with Supabase Edge Functions"
-   git push origin main
-   ```
-
-The Edge Function URL is `${VITE_SUPABASE_URL}/functions/v1/api`. Production frontend API requests use this URL automatically. For local function development, set `VITE_API_BASE_URL=http://127.0.0.1:54321/functions/v1/api` in `.env.local`.
-
-`npm run dev` starts the Vite frontend only. For local API development, start Supabase with `npx supabase start`, then run `npx supabase functions serve api --env-file .env.local`.
-
-Use Node.js 22 LTS for local development. The repository pins Node 22 in `.nvmrc` and `package.json`.
-
-## Uploading Scratch projects
-
-Run the migrations in timestamp order. The final migration creates a public `project-files` Storage bucket with a 50 MB upload limit. Signed-in users can upload `.sb3` files only into their own user-ID folder. Uploaded projects are listed in Explore, run in an embedded TurboWarp player, and can be downloaded as `.sb3`.
-
-## Using Supabase Auth
-
-The frontend uses the public URL and anon key with Supabase Auth. After signing in, send the returned access token to the protected API:
-
-```js
-import { createClient } from "@supabase/supabase-js";
-
-const supabase = createClient(
-  import.meta.env.VITE_SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_ANON_KEY
-);
-
-const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-if (error) throw error;
-
-const response = await fetch("/api/projects", {
-  headers: { Authorization: `Bearer ${data.session.access_token}` }
-});
-```
+- **API**: Deploy the `server/` directory to any Node.js host (Render, Railway, a VPS, etc.). Set the environment variables above. Make sure `PUBLIC_BASE_URL` points at the deployed API so file URLs resolve.
+- **Frontend**: Build with `npm run build` and publish `dist/` to GitHub Pages or any static host. Set the `VITE_API_BASE_URL` build variable to the deployed API URL (for GitHub Actions, add it as an Actions variable).
 
 ## API
 
-All responses use JSON except a successful delete, which returns `204 No Content`. Authenticated requests must send the Supabase access token using the Bearer scheme in the `Authorization` header.
+All responses use JSON except a successful delete, which returns `204 No Content`. Authenticated requests must send the JWT access token using the Bearer scheme in the `Authorization` header.
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
+| `POST` | `/api/auth/sign-up` | Create an account (email, password, displayName) |
+| `POST` | `/api/auth/sign-in` | Sign in with username + password |
 | `GET` | `/api/auth/me` | Validate the token and return the signed-in user |
+| `GET` | `/api/profiles/me` | Get the signed-in user's profile |
+| `PUT` | `/api/profiles/me` | Update the signed-in user's profile |
+| `GET` | `/api/profiles/lookup` | Look up a user by username, or many by ID (POST) |
+| `GET` | `/api/profiles/:id` | Get a public profile with projects and favorites |
 | `GET` | `/api/projects` | List up to 100 public projects |
 | `POST` | `/api/projects` | Create a project for the signed-in user |
-| `GET` | `/api/projects/:id` | Get a public project, or the owner's private project |
+| `GET` | `/api/projects/:id` | Get a public project (by UUID or project number) |
 | `PATCH` | `/api/projects/:id` | Update a project owned by the signed-in user |
 | `DELETE` | `/api/projects/:id` | Delete a project owned by the signed-in user |
-| `GET` | `/api/project-interactions?projectId=:id` | Get project likes, favorites, and comments |
-| `POST` | `/api/project-interactions?projectId=:id` | Like/unlike, favorite/unfavorite, or comment |
-| `GET` | `/api/activity` | Get recent activity for public projects (signed-in users) |
-| `GET` | `/api/notifications` | Get notifications for the signed-in user |
-| `PATCH` | `/api/notifications` | Mark the signed-in user's notifications as read |
-| `GET` | `/api/events` | List upcoming public events |
-| `POST` | `/api/events` | Create an upcoming public event (configured event administrators only) |
-| `GET` | `/api/chat` | List the latest 100 messages in the global community chat |
-| `POST` | `/api/chat` | Send a chat message as the signed-in user |
+| `POST` | `/api/projects/:id/view` | Record a project view |
+| `GET` | `/api/project-interactions?projectId=:id` | Get likes, favorites, and comments |
+| `POST` | `/api/project-interactions?projectId=:id` | Like/favorite/comment/donate |
+| `GET` | `/api/activity` | Recent community activity (signed-in users) |
+| `GET` | `/api/notifications` | Notifications for the signed-in user |
+| `PATCH` | `/api/notifications` | Mark notifications as read |
+| `GET` | `/api/follows?userId=:id` | Follower/following counts and lists |
+| `POST` | `/api/follows` | Follow or unfollow a user |
+| `GET` | `/api/chat` | Recent global chat messages |
+| `POST` | `/api/chat` | Send a chat message |
+| `DELETE` | `/api/chat` | Delete a chat message |
+| `GET` | `/api/announcements` | Current global announcement |
+| `POST` | `/api/announcements` | Publish an announcement (admin) |
+| `GET` | `/api/events` | Upcoming public events |
+| `POST` | `/api/events` | Create an event (configured admins) |
+| `GET` | `/api/profile-comments?profileId=:id` | List profile comments |
+| `POST` | `/api/profile-comments` | Post a profile comment |
+| `GET` | `/api/shop` | Decorations, balance, and missions |
+| `POST` | `/api/shop` | Purchase, claim mission, or claim daily reward |
+| `*` | `/api/admin/*` | Bans, chat reports, decorations, Kat Coin grants (admin) |
 
-All API routes are handled by one Supabase Edge Function in `supabase/functions/api/index.ts` and dispatched by `serverless-handlers/dispatcher.js`.
+## Uploading Scratch projects
 
-Create a project with:
+Signed-in users upload a validated `.sb3` file (max 50 MB) to their own folder via `POST /api/uploads/project-files`, then create a project that references the stored `assetPath`. Uploaded projects are listed in Explore, run in an embedded TurboWarp player, and can be downloaded as `.sb3`.
 
-```json
-{
-  "title": "My Scratch game",
-  "scratchProjectId": "123456789",
-  "description": "A short description.",
-  "category": "Games",
-  "tags": ["game", "scratch"],
-  "isPublic": true
-}
+## Kat Coin
+
+Each user has a wallet (starting balance 500 KC). Users earn Kat Coin by completing daily missions and the profile milestone, spend it on profile decorations in the shop, and can donate Kat Coin to other users' projects.
+
+## Testing
+
+An end-to-end smoke test spins up an in-memory MongoDB and exercises the main API flows:
+
+```sh
+npm install -D mongodb-memory-server
+node scripts/smoke.mjs
 ```
-
-To replace an uploaded Scratch project, upload the validated `.sb3` file into the signed-in user's `project-files` folder, then include its storage path as `assetPath` in `PATCH /api/projects/:id`. The API verifies the owner folder, switches the project source to the uploaded file, and removes the previous `.sb3` after the update succeeds.
-
-The API derives the author from the authenticated Supabase user; clients cannot choose an owner. Database row-level security permits public reads while writes go through the ownership-checking API.
-
-Project creation, likes, and comments automatically add community activity; likes and comments also notify the project owner. The frontend loads public projects and signed-in activity/notifications from the API. The API runs locally with `npx supabase functions serve api` or in production as a Supabase Edge Function.
-
-The Community Chat is shared by all visitors. Anyone can read recent messages; signed-in users can post messages up to 1,000 characters. It refreshes automatically while the chat view is open. Share a project from its detail page to copy an `?projectId=` link; posting that link in chat creates a clickable card with the project thumbnail and details.
-
-The header's **Sign In** and home page's **Get Started** buttons open the email sign-in / account creation dialog. Account creation may require email confirmation depending on the Supabase project's Authentication settings. Scratch account verification is not included yet.

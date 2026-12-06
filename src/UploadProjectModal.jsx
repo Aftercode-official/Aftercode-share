@@ -64,8 +64,8 @@ export default function UploadProjectModal({ user, onClose, onPublished }) {
         return;
       }
 
-      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-      const url = `${supabaseUrl}/storage/v1/object/project-files/${path}`;
+      const apiBase = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+      const url = `${apiBase}/uploads/project-files`;
 
       const xhr = new XMLHttpRequest();
 
@@ -82,7 +82,7 @@ export default function UploadProjectModal({ user, onClose, onPublished }) {
           let message = `Upload failed (${xhr.status})`;
           try {
             const parsed = JSON.parse(xhr.responseText);
-            if (parsed.message) message = parsed.message;
+            if (parsed.error) message = parsed.error;
           } catch {}
           reject(new Error(message));
         }
@@ -93,10 +93,10 @@ export default function UploadProjectModal({ user, onClose, onPublished }) {
 
       xhr.open("POST", url);
       xhr.setRequestHeader("Authorization", `Bearer ${token}`);
-      xhr.setRequestHeader("Content-Type", contentType);
-      xhr.setRequestHeader("Cache-Control", "max-age=31536000");
-      xhr.setRequestHeader("x-upsert", "false");
-      xhr.send(fileToUpload);
+      xhr.setRequestHeader("x-file-path", path);
+      const form = new FormData();
+      form.append("file", fileToUpload);
+      xhr.send(form);
     });
   };
 
