@@ -137,15 +137,18 @@ export default function User({
     return () => { isActive = false; };
   }, [page, selectedUserId, user?.id, initialCachedStats]);
 
-  // Realtime presence: subscribe to SSE stream + heartbeat so the profile
-  // online/offline dot updates instantly and continuously.
+  // Realtime presence: subscribe to SSE stream (works for guests too) so the
+  // profile online/offline dot updates instantly. Only signed-in users send a
+  // heartbeat to mark themselves online.
   useEffect(() => {
-    if (!viewedProfileId || !user) return undefined;
+    if (!viewedProfileId) return undefined;
     let active = true;
-    const apiBase = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+    const rawBase = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+    const apiBase = rawBase && !rawBase.endsWith("/api") ? `${rawBase}/api` : rawBase;
     const targetId = viewedProfileId;
 
     const ping = () => {
+      if (!user) return;
       apiRequest("/api/chat/presence", { method: "POST", authenticated: true }).catch(() => {});
     };
     const applyData = (data) => {

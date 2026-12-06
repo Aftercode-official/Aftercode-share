@@ -198,6 +198,12 @@ router.all("/:id/view", async (req, res) => {
       return;
     }
 
+    // Only signed-in users count toward views; guests never increase the count.
+    if (!user) {
+      sendJson(res, 200, { views: project.view_count ?? 0, counted: false });
+      return;
+    }
+
     const ip = getClientIp(req);
     const viewerIdentity = user ? `user:${user.user_id}` : `ip:${ip}`;
     const viewHash = (value) => createHash("sha256").update(`${value}`).digest("hex");
