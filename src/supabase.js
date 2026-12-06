@@ -2,7 +2,8 @@
 // Replaces the previous @supabase/supabase-js client with a small shim that
 // implements only the surface used by the frontend (auth + storage + no-op realtime).
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+const rawApiBase = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+const API_BASE = rawApiBase && !rawApiBase.endsWith("/api") ? `${rawApiBase}/api` : rawApiBase;
 const FILE_BASE = API_BASE.replace(/\/api$/, "");
 const STORAGE_KEY = "aftercode-auth-v1";
 

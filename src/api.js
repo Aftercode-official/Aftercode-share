@@ -1,7 +1,9 @@
 import { supabase } from "./supabase.js";
 
-const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, "");
-const apiBaseUrl = configuredApiBaseUrl || "";
+const rawApiBaseUrl = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+const apiBaseUrl = rawApiBaseUrl && !rawApiBaseUrl.endsWith("/api")
+  ? `${rawApiBaseUrl}/api`
+  : rawApiBaseUrl;
 
 // Cache promise đang bay để dedupe request trùng
 const inflightRequests = new Map();

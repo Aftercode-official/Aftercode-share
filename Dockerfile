@@ -7,7 +7,6 @@ RUN npm ci --omit=dev
 
 COPY server ./server
 COPY shared ./shared
-COPY supabase ./supabase
 
 ENV NODE_ENV=production
 EXPOSE 3001
